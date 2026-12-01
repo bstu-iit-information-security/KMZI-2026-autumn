@@ -1,0 +1,236 @@
+==> [0] Подготовка каталогов
+==> [1] Корневой CA (ECDSA P-384)
+X509v3 Basic Constraints: critical
+    CA:TRUE, pathlen:1
+X509v3 Key Usage: critical
+    Certificate Sign, CRL Sign
+            Public Key Algorithm: id-ecPublicKey
+                ASN1 OID: secp384r1
+                NIST CURVE: P-384
+==> [2] Промежуточный CA (ECDSA P-384, pathlen:0)
+Certificate request self-signature ok
+subject=C = BY, O = Lab PKI, CN = Lab Intermediate CA
+X509v3 Basic Constraints: critical
+    CA:TRUE, pathlen:0
+X509v3 Key Usage: critical
+    Certificate Sign, CRL Sign
+            Public Key Algorithm: id-ecPublicKey
+                ASN1 OID: secp384r1
+                NIST CURVE: P-384
+==> [3] База промежуточного CA (index.txt, serial, crlnumber)
+==> [4] Серверный сертификат (P-256, SAN=localhost,127.0.0.1)
+Using configuration from inter/ca.cnf
+Check that the request matches the signature
+Signature ok
+The Subject's Distinguished Name is as follows
+countryName           :PRINTABLE:'BY'
+organizationName      :ASN.1 12:'Lab PKI'
+commonName            :ASN.1 12:'localhost'
+Certificate is to be certified until Dec  1 15:28:13 2027 GMT (365 days)
+
+Write out database with 1 new entries
+Database updated
+==> [5] Проверка цепочки
+--- ожидаемо OK ---
+server/server.crt: OK
+--- ожидаемо FAIL (без промежуточного) ---
+CN = localhost
+error 20 at 0 depth lookup: unable to get local issuer certificate
+error server/server.crt: verification failed
+--- расширения листа ---
+X509v3 Basic Constraints: critical
+    CA:FALSE
+X509v3 Extended Key Usage: 
+    TLS Web Server Authentication
+X509v3 Subject Alternative Name: 
+    DNS:localhost, IP Address:127.0.0.1
+==> [5b] Отзыв тестового листа и CRL
+Using configuration from inter/ca.cnf
+Check that the request matches the signature
+Signature ok
+The Subject's Distinguished Name is as follows
+countryName           :PRINTABLE:'BY'
+organizationName      :ASN.1 12:'Lab PKI'
+commonName            :ASN.1 12:'revoked.lab.local'
+Certificate is to be certified until Dec  1 15:28:13 2027 GMT (365 days)
+
+Write out database with 1 new entries
+Database updated
+Using configuration from inter/ca.cnf
+Revoking Certificate 1001.
+Database updated
+Using configuration from inter/ca.cnf
+--- CRL (фрагмент) ---
+Certificate Revocation List (CRL):
+        Version 2 (0x1)
+        Signature Algorithm: ecdsa-with-SHA256
+        Issuer: C = BY, O = Lab PKI, CN = Lab Intermediate CA
+        Last Update: Dec  1 15:28:13 2026 GMT
+        Next Update: Dec 31 15:28:13 2026 GMT
+        CRL extensions:
+            X509v3 CRL Number: 
+                1
+Revoked Certificates:
+    Serial Number: 1001
+        Revocation Date: Dec  1 15:28:13 2026 GMT
+    Signature Algorithm: ecdsa-with-SHA256
+    Signature Value:
+        30:65:02:31:00:c4:c8:a8:f8:b4:ec:2f:c9:50:60:15:a9:24:
+        9e:d4:06:a1:d4:1b:96:1e:e2:bd:32:7d:ed:3b:56:1b:ea:82:
+        23:11:b7:df:b0:bb:c7:e2:0e:3d:bd:8e:e4:ce:c3:f9:d9:02:
+        30:26:40:5d:fd:d6:88:36:1d:3d:e2:3e:5a:dd:33:b2:a7:52:
+        e8:e1:5a:4d:b6:85:e2:cb:79:70:89:86:ac:d9:03:ad:af:e9:
+        c0:cb:e8:9d:d2:af:df:49:0c:56:f7:b1:ea
+--- живой серверный лист ---
+server/server.crt: OK
+--- отозванный лист (ожидаемо revoked) ---
+CN = revoked.lab.local
+error 23 at 0 depth lookup: certificate revoked
+error server/revoked.crt: verification failed
+==> [6] nginx: TLS 1.3, TLS_AES_256_GCM_SHA384, P-384
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+==> [7] curl (ожидаемо 200 + tls13 ok)
+tls13 ok
+--- Негативные тесты (ожидаемо ошибки) ---
+curl: (60) SSL certificate problem: unable to get local issuer certificate
+More details here: https://curl.se/docs/sslcerts.html
+
+curl failed to verify the legitimacy of the server and therefore could not
+establish a secure connection to it. To learn more about this situation and
+how to fix it, please visit the web page mentioned above.
+curl: (60) SSL: no alternative certificate subject name matches target host name '127.0.0.2'
+More details here: https://curl.se/docs/sslcerts.html
+
+curl failed to verify the legitimacy of the server and therefore could not
+establish a secure connection to it. To learn more about this situation and
+how to fix it, please visit the web page mentioned above.
+curl: (60) SSL certificate problem: unable to get local issuer certificate
+More details here: https://curl.se/docs/sslcerts.html
+
+curl failed to verify the legitimacy of the server and therefore could not
+establish a secure connection to it. To learn more about this situation and
+how to fix it, please visit the web page mentioned above.
+4027A732887F0000:error:0A00042E:SSL routines:ssl3_read_bytes:tlsv1 alert protocol version:../ssl/record/rec_layer_s3.c:1599:SSL alert number 70
+    Protocol  : TLSv1.2
+==> [8] Захват рукопожатия + журнал ключей
+Метки в keys.log:
+CLIENT_HANDSHAKE_TRAFFIC_SECRET
+CLIENT_TRAFFIC_SECRET_0
+EXPORTER_SECRET
+SERVER_HANDSHAKE_TRAFFIC_SECRET
+SERVER_TRAFFIC_SECRET_0
+==> [9] tshark
+--- Без ключей (тип 1 и 2) ---
+6	22	1
+8	22,20	2
+10	20,22	1
+11	22	2
+--- С ключами (8,11,15,20) ---
+6	1
+8	2
+10	1
+11	2,8,11,15,20
+12	20
+14	4
+15	4
+--- Cipher / group ---
+0x1302	
+0x1302	24
+--- SNI и key_share клиента ---
+localhost	29
+localhost	24
+--- SAN из Certificate ---
+                                    GeneralName: dNSName (2)
+                                        dNSName: localhost
+                                    GeneralName: iPAddress (7)
+                                        iPAddress: 127.0.0.1
+--- CertificateVerify sig alg ---
+0x0403
+==> [10] HelloRetryRequest (сервер P-384, клиент X25519:P-384)
+CONNECTION ESTABLISHED
+Protocol version: TLSv1.3
+Ciphersuite: TLS_AES_256_GCM_SHA384
+Peer certificate: CN = localhost
+Hash used: SHA256
+Signature type: ECDSA
+Verification: OK
+Server Temp Key: ECDH, secp384r1, 384 bits
+DONE
+--- handshake в hrr.pcap ---
+4	1
+6	2
+8	1
+9	2
+--- ServerHello: cipher / selected_group / key_share ---
+6	0x1302	24	
+9	0x1302		24
+--- ClientHello: key_share ---
+4	29
+8	24
+--- Hello Retry Request / Selected Group ---
+    TLSv1.2 Record Layer: Handshake Protocol: Hello Retry Request
+        Handshake Protocol: Hello Retry Request
+            Random: cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c (HelloRetryRequest magic)
+            Cipher Suite: TLS_AES_256_GCM_SHA384 (0x1302)
+                    Selected Group: secp384r1 (24)
+            Random: 474acc08b2252049c9f4ec00ffd0adfae8ef532b8f8c8f0f040245502d77073d
+            Cipher Suite: TLS_AES_256_GCM_SHA384 (0x1302)
+--- Контроль: сервер X25519, без HRR ---
+CONNECTION ESTABLISHED
+Protocol version: TLSv1.3
+Ciphersuite: TLS_AES_256_GCM_SHA384
+Peer certificate: CN = localhost
+Hash used: SHA256
+Signature type: ECDSA
+Verification: OK
+Server Temp Key: X25519, 253 bits
+DONE
+4	1
+6	2
+
+==> [11] Структура серверного сертификата
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number: 4096 (0x1000)
+        Signature Algorithm: ecdsa-with-SHA256
+        Issuer: C = BY, O = Lab PKI, CN = Lab Intermediate CA
+        Validity
+            Not Before: Dec  1 15:28:13 2026 GMT
+            Not After : Dec  1 15:28:13 2027 GMT
+        Subject: CN = localhost
+        Subject Public Key Info:
+            Public Key Algorithm: id-ecPublicKey
+                Public-Key: (256 bit)
+                pub:
+                    04:bc:d9:6f:ac:1a:71:47:a7:32:f8:c5:c1:0e:55:
+                    45:77:a3:5a:f4:02:72:b7:d3:0d:04:ae:2b:88:63:
+                    19:c6:c8:89:6d:47:0d:26:5d:fe:77:98:3a:73:1b:
+                    f8:27:c9:a7:a5:92:89:cf:48:fe:5e:6f:ae:9b:1e:
+                    46:15:ed:c5:0f
+                ASN1 OID: prime256v1
+                NIST CURVE: P-256
+        X509v3 extensions:
+            X509v3 Basic Constraints: critical
+                CA:FALSE
+            X509v3 Key Usage: critical
+                Digital Signature
+            X509v3 Extended Key Usage: 
+                TLS Web Server Authentication
+            X509v3 Subject Key Identifier: 
+                18:D4:47:F5:8F:0B:56:28:5D:E3:E8:37:9B:70:B0:F2:16:53:EF:2E
+            X509v3 Authority Key Identifier: 
+                5F:B0:06:A6:A6:4A:5B:7C:09:3A:E9:0A:83:D7:CB:A1:01:CF:9F:51
+            X509v3 Subject Alternative Name: 
+                DNS:localhost, IP Address:127.0.0.1
+    Signature Algorithm: ecdsa-with-SHA256
+    Signature Value:
+        30:65:02:31:00:87:e8:07:de:7c:e8:7e:d3:4e:b5:8b:b3:43:
+        54:5f:91:d2:09:c2:d4:ba:01:15:b8:44:46:62:9e:cd:be:9a:
+        61:65:bd:83:c5:05:c3:e0:b2:94:41:ba:8c:a9:f7:6f:93:02:
+        30:02:b1:99:bd:78:98:77:df:0b:9b:c4:0a:2b:21:3f:1f:2d:
+        3e:cf:3d:1b:62:2b:0b:e8:af:00:6d:dd:6a:ba:aa:68:85:fe:
+        e9:e5:05:ed:35:ff:f7:7d:4a:07:f6:85:00
+
+==> Готово.
