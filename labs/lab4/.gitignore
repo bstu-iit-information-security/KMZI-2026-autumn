@@ -1,0 +1,13 @@
+*.key
+*.csr
+work/
+*.pem
+index.txt
+index.txt.attr
+serial
+serial.old
+crlnumber
+*.srl
+*.pcap
+keys.log
+*.log
