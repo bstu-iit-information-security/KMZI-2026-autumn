@@ -1,0 +1,23 @@
+# Рабочие артефакты и секреты не коммитятся.
+*.key
+*.pem
+*.p12
+*.pcap
+keys.log
+*.crt
+*.csr
+*.srl
+*.log
+
+# Базы openssl ca
+index.txt
+index.txt.*
+serial
+serial.*
+crlnumber
+crlnumber.*
+
+# Локальные копии и рабочие каталоги
+work/
+artifacts/*
+!artifacts/README.md
