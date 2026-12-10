@@ -1,0 +1,186 @@
+==> [0] Подготовка каталогов: /home/runner/lab4
+==> [1] Корневой CA (ECDSA P-256)
+X509v3 Basic Constraints: critical
+    CA:TRUE, pathlen:1
+X509v3 Key Usage: critical
+    Certificate Sign, CRL Sign
+==> [2] Промежуточный CA (ECDSA P-256, nameConstraints=.lab.local)
+Certificate request self-signature ok
+subject=C = BY, O = Lab PKI, CN = Lab Intermediate CA
+X509v3 Basic Constraints: critical
+    CA:TRUE, pathlen:0
+X509v3 Key Usage: critical
+    Certificate Sign, CRL Sign
+X509v3 Name Constraints: critical
+    Permitted:
+      DNS:.lab.local
+==> [3] База промежуточного CA
+==> [4] Серверный сертификат (SAN=app.lab.local)
+Using configuration from inter/ca.cnf
+Check that the request matches the signature
+Signature ok
+The Subject's Distinguished Name is as follows
+countryName           :PRINTABLE:'BY'
+organizationName      :ASN.1 12:'Lab PKI'
+commonName            :ASN.1 12:'app.lab.local'
+Certificate is to be certified until Dec 10 13:03:37 2027 GMT (365 days)
+
+Write out database with 1 new entries
+Database updated
+==> [5] Проверка цепочки
+--- ожидаемо OK ---
+server/app.crt: OK
+--- ожидаемо FAIL (без промежуточного) ---
+CN = app.lab.local
+error 20 at 0 depth lookup: unable to get local issuer certificate
+error server/app.crt: verification failed
+--- расширения листа ---
+X509v3 Basic Constraints: critical
+    CA:FALSE
+X509v3 Extended Key Usage: 
+    TLS Web Server Authentication
+X509v3 Subject Alternative Name: 
+    DNS:app.lab.local
+==> [6] nginx: TLS 1.3, TLS_AES_128_GCM_SHA256, X25519
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+==> [7] curl (ожидаемо 200 + tls13 ok)
+tls13 ok
+
+--- негативные тесты (ожидаемо ошибки) ---
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+curl: (60) SSL certificate problem: unable to get local issuer certificate
+More details here: https://curl.se/docs/sslcerts.html
+
+curl failed to verify the legitimacy of the server and therefore could not
+establish a secure connection to it. To learn more about this situation and
+how to fix it, please visit the web page mentioned above.
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+curl: (60) SSL: no alternative certificate subject name matches target host name '127.0.0.2'
+More details here: https://curl.se/docs/sslcerts.html
+
+curl failed to verify the legitimacy of the server and therefore could not
+establish a secure connection to it. To learn more about this situation and
+how to fix it, please visit the web page mentioned above.
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+curl: (60) SSL certificate problem: unable to get local issuer certificate
+More details here: https://curl.se/docs/sslcerts.html
+
+curl failed to verify the legitimacy of the server and therefore could not
+establish a secure connection to it. To learn more about this situation and
+how to fix it, please visit the web page mentioned above.
+4037F0927B7F0000:error:0A00042E:SSL routines:ssl3_read_bytes:tlsv1 alert protocol version:../ssl/record/rec_layer_s3.c:1599:SSL alert number 70
+    Protocol  : TLSv1.2
+==> [8] Захват рукопожатия + журнал ключей
+Метки в keys.log:
+CLIENT_HANDSHAKE_TRAFFIC_SECRET
+CLIENT_TRAFFIC_SECRET_0
+EXPORTER_SECRET
+SERVER_HANDSHAKE_TRAFFIC_SECRET
+SERVER_TRAFFIC_SECRET_0
+==> [9] tshark
+--- Без ключей (видны только ClientHello/ServerHello) ---
+4	22	1
+6	22,20	2
+--- С ключами ---
+4	1
+6	2,8,11,15,20
+8	20
+10	4
+11	4
+--- Cipher / group ---
+0x1301	29
+--- SNI ---
+app.lab.local
+--- SAN из Certificate ---
+                                    GeneralName: dNSName (2)
+                                        dNSName: app.lab.local
+                                            base: dNSName (2)
+                                                dNSName: .lab.local
+--- CertificateVerify sig alg ---
+0x0403
+==> [10] Name Constraints: good (app.lab.local) vs bad (localhost)
+Using configuration from inter/ca.cnf
+Check that the request matches the signature
+Signature ok
+The Subject's Distinguished Name is as follows
+commonName            :ASN.1 12:'app.lab.local'
+Certificate is to be certified until Dec 10 13:03:41 2027 GMT (365 days)
+
+Write out database with 1 new entries
+Database updated
+Using configuration from inter/ca.cnf
+Check that the request matches the signature
+Signature ok
+The Subject's Distinguished Name is as follows
+commonName            :ASN.1 12:'localhost'
+Certificate is to be certified until Dec 10 13:03:41 2027 GMT (365 days)
+
+Write out database with 1 new entries
+Database updated
+--- good (ожидаемо OK) ---
+test/good.crt: OK
+--- bad (ожидаемо permitted subtree violation) ---
+CN = localhost
+error 47 at 0 depth lookup: permitted subtree violation
+error test/bad.crt: verification failed
+--- рукопожатие s_server с bad.crt ---
+depth=0 CN = localhost
+verify error:num=47:permitted subtree violation
+CONNECTION ESTABLISHED
+Protocol version: TLSv1.3
+Ciphersuite: TLS_AES_128_GCM_SHA256
+Peer certificate: CN = localhost
+Hash used: SHA256
+Signature type: ECDSA
+Verification error: permitted subtree violation
+Server Temp Key: X25519, 253 bits
+DONE
+==> [11] Структура серверного сертификата
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number: 4096 (0x1000)
+        Signature Algorithm: ecdsa-with-SHA256
+        Issuer: C = BY, O = Lab PKI, CN = Lab Intermediate CA
+        Validity
+            Not Before: Dec 10 13:03:37 2026 GMT
+            Not After : Dec 10 13:03:37 2027 GMT
+        Subject: CN = app.lab.local
+        Subject Public Key Info:
+            Public Key Algorithm: id-ecPublicKey
+                Public-Key: (256 bit)
+                pub:
+                    04:dd:71:b5:81:fa:9b:1f:3a:55:2a:af:d4:86:32:
+                    bc:89:66:f9:1a:b0:23:c1:58:35:4f:5e:fb:db:23:
+                    ae:77:9e:27:11:87:0f:4d:67:6b:60:ea:68:df:2f:
+                    fa:51:a5:e3:6e:bb:b9:42:08:bd:b8:24:db:8a:42:
+                    cc:bd:96:ab:3e
+                ASN1 OID: prime256v1
+                NIST CURVE: P-256
+        X509v3 extensions:
+            X509v3 Basic Constraints: critical
+                CA:FALSE
+            X509v3 Key Usage: critical
+                Digital Signature
+            X509v3 Extended Key Usage: 
+                TLS Web Server Authentication
+            X509v3 Subject Key Identifier: 
+                A7:FA:02:E6:B9:8F:41:13:AB:76:A6:74:D4:26:07:5D:67:85:C5:1A
+            X509v3 Authority Key Identifier: 
+                9C:32:84:1A:F7:18:AD:16:9B:8F:D6:42:A3:EC:13:DA:7F:AE:CF:6E
+            X509v3 Subject Alternative Name: 
+                DNS:app.lab.local
+    Signature Algorithm: ecdsa-with-SHA256
+    Signature Value:
+        30:45:02:20:20:b4:1d:be:91:e0:ff:c2:2e:34:1e:ad:2d:84:
+        64:87:b1:67:69:fa:3e:df:e6:8b:69:12:06:9e:cf:e4:0b:6e:
+        02:21:00:fc:1d:5b:17:6f:15:60:f5:eb:cb:77:32:75:37:3f:
+        70:1f:8b:e7:f9:c9:ba:eb:18:40:e9:cc:8c:e8:e5:a5:3b
+==> Готово. Результат сохранён в /home/runner/work/KMZI-2026-autumn/KMZI-2026-autumn/labs/lab4/lab4-Hin/result.txt
