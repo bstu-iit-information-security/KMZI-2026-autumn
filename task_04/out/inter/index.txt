@@ -1,0 +1,2 @@
+V	271213001714Z		1000	unknown	/CN=localhost
+R	271213001721Z	261213001721Z	1001	unknown	/CN=test.local

@@ -1,0 +1,22 @@
+2026/12/13 03:17:14 [notice] 60473#0: using the "kqueue" event method
+2026/12/13 03:17:14 [notice] 60473#0: nginx/1.31.8
+2026/12/13 03:17:14 [notice] 60473#0: built by clang 21.0.0 (clang-2100.3.34.2)
+2026/12/13 03:17:14 [notice] 60473#0: OS: Darwin 27.0.0
+2026/12/13 03:17:14 [notice] 60473#0: hw.ncpu: 10
+2026/12/13 03:17:14 [notice] 60473#0: net.inet.tcp.sendspace: 131072
+2026/12/13 03:17:14 [notice] 60473#0: kern.ipc.somaxconn: 128
+2026/12/13 03:17:14 [notice] 60473#0: hw.cachelinesize: 128
+2026/12/13 03:17:14 [notice] 60473#0: getrlimit(RLIMIT_NOFILE): 1048575:9223372036854775807
+2026/12/13 03:17:14 [notice] 60474#0: start worker processes
+2026/12/13 03:17:14 [notice] 60474#0: start worker process 60476
+2026/12/13 03:17:16 [info] 60476#0: *1 client closed connection while waiting for request, client: 127.0.0.1, server: 127.0.0.1:8443
+2026/12/13 03:17:16 [info] 60476#0: *2 client closed connection while waiting for request, client: 127.0.0.1, server: 127.0.0.1:8443
+2026/12/13 03:17:17 [info] 60476#0: *3 client closed connection while waiting for request, client: 127.0.0.1, server: 127.0.0.1:8443
+2026/12/13 03:17:17 [info] 60476#0: *4 SSL_do_handshake() failed (SSL: error:0A000102:SSL routines::unsupported protocol) while SSL handshaking, client: 127.0.0.1, server: 127.0.0.1:8443
+2026/12/13 03:17:24 [notice] 60474#0: signal 15 (SIGTERM) received from 60551, exiting
+2026/12/13 03:17:24 [notice] 60476#0: exiting
+2026/12/13 03:17:24 [notice] 60474#0: signal 23 (SIGIO) received from 60476
+2026/12/13 03:17:24 [notice] 60476#0: exit
+2026/12/13 03:17:24 [notice] 60474#0: signal 20 (SIGCHLD) received from 60476
+2026/12/13 03:17:24 [notice] 60474#0: worker process 60476 exited with code 0
+2026/12/13 03:17:24 [notice] 60474#0: exit

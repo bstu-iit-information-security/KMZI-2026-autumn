@@ -1,0 +1,82 @@
+openssl: OpenSSL 4.1.0 23 Oct 2026 (Library: OpenSSL 4.1.0 23 Oct 2026)
+nginx:   nginx version: nginx/1.31.8
+порт:    8443, OCSP: 2560
+
+==== 1. Корневой CA (ECDSA P-256) ====
+  [PASS] корневой сертификат создан
+
+==== 2. Промежуточный CA (ECDSA P-256, pathlen:0) ====
+  [PASS] промежуточный CA выпущен
+
+==== 3. База промежуточного CA ====
+  [PASS] конфигурация УЦ записана
+
+==== 4. Серверный сертификат (ECDSA P-384, SAN localhost/127.0.0.1) ====
+  [PASS] серверный сертификат выпущен через openssl ca
+
+==== 5. Проверка цепочки ====
+server/server.crt: OK
+  [PASS] цепочка проверяется с промежуточным CA
+  [PASS] без промежуточного CA цепочка не строится (ожидаемо)
+X509v3 Basic Constraints: critical
+    CA:FALSE
+X509v3 Extended Key Usage: 
+    TLS Web Server Authentication
+X509v3 Subject Alternative Name: 
+    DNS:localhost, IP Address:127.0.0.1
+  [PASS] у промежуточного CA pathlen:0
+
+==== 6. nginx: только TLS 1.3, P-384, TLS_AES_128_GCM_SHA256 ====
+nginx: the configuration file /Users/gleb/Desktop/KMZI-2026-autumn/DIMA/task_04/out/nginx/nginx.conf syntax is ok
+nginx: configuration file /Users/gleb/Desktop/KMZI-2026-autumn/DIMA/task_04/out/nginx/nginx.conf test is successful
+
+==== 7. Проверка клиентом (openssl s_client) ====
+  Verification: OK
+  New, TLSv1.3, Cipher is TLS_AES_128_GCM_SHA256
+  Protocol: TLSv1.3
+  Protocol  : TLSv1.3
+  Protocol  : TLSv1.3
+  [PASS] согласован TLSv1.3
+  [PASS] шифр TLS_AES_128_GCM_SHA256
+  [PASS] группа ECDHE P-384
+  [PASS] сертификат сервера проверен
+
+==== 8. Негативные тесты ====
+
+--- [негативный] без доверенного корня
+verify error:num=20:unable to get local issuer certificate
+Verification error: unable to get local issuer certificate
+
+--- [негативный] чужой корень
+C=BY, O=Lab PKI, CN=Lab Intermediate CA
+error 20 at 1 depth lookup: unable to get local issuer certificate
+
+--- [негативный] имя вне SAN (127.0.0.2)
+verify error:num=64:IP address mismatch
+Verification error: IP address mismatch
+Verify return code: 64 (IP address mismatch)
+
+--- [негативный] TLS 1.2 отвергается
+803F57ED01000000:error:0A00042E:SSL routines:ssl3_read_bytes:tlsv1 alert protocol version:ssl/record/rec_layer_s3.c:910:SSL alert number 70
+Protocol: TLSv1.2
+
+==== 9. Задача варианта: OCSP (good -> revoked) ====
+
+--- статус серверного сертификата
+  server/server.crt: good
+  [PASS] OCSP отвечает good
+
+--- выпуск тестового сертификата и его отзыв
+  Revoking Certificate 1001.
+  tst/tst.crt: revoked
+  [PASS] OCSP отвечает revoked после отзыва
+
+--- сравнение с CRL
+CN=test.local
+error 23 at 0 depth lookup: certificate revoked
+  Serial Number: 1001
+  Revocation Date: Dec 13 00:17:21 2026 GMT
+
+==== Итог ====
+  PASS: 13   FAIL: 0
+  результаты: /Users/gleb/Desktop/KMZI-2026-autumn/DIMA/task_04/out/results.txt
