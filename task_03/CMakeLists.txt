@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+project(lab3 CXX)
+set(CMAKE_CXX_STANDARD 17)
+find_path(GMP_INCLUDE gmp.h REQUIRED)
+find_library(GMP_LIB gmp REQUIRED)
+add_executable(lab3 main.cpp ec.cpp crypto.cpp)
+target_include_directories(lab3 PRIVATE ${GMP_INCLUDE})
+target_link_libraries(lab3 ${GMP_LIB})
