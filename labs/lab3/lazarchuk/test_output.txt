@@ -1,0 +1,99 @@
+
+=== 1. Curve bign-curve256v1 (STB 34.101.45) ===
+  p           = FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF43
+  a           = FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF40
+  b           = 77CE6C1515F3A8EDD2C13AABE4D8FBBE4CF55069978B9253B22E7D6BD69C03F1
+  q           = FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFD95C8ED60DFB4DFC7E5ABF99263D6607
+  G.x = 0000000000000000000000000000000000000000000000000000000000000000
+  G.y = 6BF7FC3CFB16D69F5CE4C9A351D6835D78913966C408F6521E29CF1804516A93
+  [PASS] G lies on the curve
+  [PASS] q*G = O
+  [PASS] (q-1)*G = -G
+  [PASS] p = 3 (mod 4)
+
+=== 2. GF(p) / GF(q) arithmetic ===
+  [PASS] (p-1)^2 = 1 (mod p)
+  [PASS] a*a^-1 = 1 mod p and mod q, (a-a)+a = a  (50 random a)
+  [PASS] 0^-1 = 0 by convention (no branch)
+
+=== 3. Scalar multiplication: double-and-add vs ladder vs blinded ===
+  [PASS] k = 2, 3, 4, q-3, q-2, 0x123456789ABCDEF: all three methods agree
+  [PASS] 5 random k: three methods agree, result on curve
+  2G.x = 2D8419E3D905D21E3611261DADC95BB35583090C2CADD0C807F53BB3828F0995
+  2G.y = E62690D81BDC754EFAF5B2770054564849621E8A933A7ECD6C02387649CF258A
+  [PASS] 2G = Double(G) = Add(G,G)
+  [PASS] k = 0 rejected by SecureMultiply
+  [PASS] weak k = 1 and k = q-1 rejected
+  [PASS] k = q rejected
+  [PASS] nonzero blinding: two runs give same result
+
+=== 4. ECDH ===
+  [PASS] key pairs generated
+  dA          = A1B2C3D4E5F60718293A4B5C6D7E8F90123456789ABCDEF0FEDCBA9876543210
+  QA.x = 8CEA7B28808A397BC6AC9A2A3EC2A95B58168620D4F847801D2C131E0CCA3580
+  QA.y = 328AAB12474386EA9BCB3B24881A5A7D2BCF144F383BD6F4D7840C94E0F3B0D3
+  dB          = 0F1E2D3C4B5A69788796A5B4C3D2E1F0112233445566778899AABBCCDDEEFF01
+  QB.x = FDF3F2AAD0C899ABBD1E5664D2DA999543DA378D582A36B7AC36AFBA5A44A289
+  QB.y = 3CD9D5483A6514AC32AD61705777FF43E3DC3099DE4280756AF45C27DB15DFFC
+  [PASS] QA = dA*G (cross-check with double-and-add)
+  [PASS] ECDH succeeded on both sides
+  Alice K.x   = F79401D629473B1D89F5A80DCDE8D2729415EE48454776CD3FEEB90DC4A06EB4
+  Bob K.x     = F79401D629473B1D89F5A80DCDE8D2729415EE48454776CD3FEEB90DC4A06EB4
+  [PASS] Alice and Bob obtain the same shared secret
+  [PASS] random ephemeral keys: shared secrets match
+  [PASS] peer point off the curve is rejected
+  [PASS] peer point O is rejected
+
+=== 5. STB 34.101.45 signature ===
+  Q.x = 8CEA7B28808A397BC6AC9A2A3EC2A95B58168620D4F847801D2C131E0CCA3580
+  Q.y = 328AAB12474386EA9BCB3B24881A5A7D2BCF144F383BD6F4D7840C94E0F3B0D3
+
+  message "lab3 message 1"
+  hash        = 2F6C4324662A266C34FADA334C16E2F7596F9057B7337B6FBBC596DB066C46E0
+  [PASS] signature produced
+  r           = 3F5884E6D396A3D4D3BB7E6E679436580CDF5052A58DD8AE691D8686E4436687
+  s           = 2018545A9083260C39306FE805B8E32BBEE673A9C7C4393D93B3DCD3FC9C98A2
+  [PASS] valid signature accepted
+  s (1 byte changed)= 2018545A9083260C39306FE805B8E32BBEE673A9C7C4393D93B3DCD3FC9C985D
+  [PASS] signature with corrupted byte in s REJECTED
+  [PASS] signature with corrupted r rejected
+  [PASS] signature for a different hash rejected
+  [PASS] r = 0 rejected
+  [PASS] s = q rejected (range check)
+
+  message "STB 34.101.45 test"
+  hash        = 53A31D5A92F479E032AE7B9D23EC8D642EF44DF5AEE5EE86C88956ABFE7BF850
+  [PASS] signature produced
+  r           = C28963ECB88F6561958B62FB61B0FB5B7C6E93D2DD49AE039B9A9F230A4B310D
+  s           = E9F6BCD2A23DA1034EC36B0F13A096A32D9C8A007D4044E14A45EB2E603D7B86
+  [PASS] valid signature accepted
+  s (1 byte changed)= E9F6BCD2A23DA1034EC36B0F13A096A32D9C8A007D4044E14A45EB2E603D7B79
+  [PASS] signature with corrupted byte in s REJECTED
+  [PASS] signature with corrupted r rejected
+  [PASS] signature for a different hash rejected
+  [PASS] r = 0 rejected
+  [PASS] s = q rejected (range check)
+
+  message "Hello, Minsk!"
+  hash        = 683FC296307613B594D7EAB9D33C46051C54195D30C25BFA1E71D8270BCAB8B3
+  [PASS] signature produced
+  r           = B912F53619E9460264AE2A7F1A1BD9F3B5331A92FBCBEEBD4F2A1E426709C5EE
+  s           = D1C7CE918DE9CE37AEF2BBB225FA4B81BA0C7D3236096C54DA38C4EE8D2070D1
+  [PASS] valid signature accepted
+  s (1 byte changed)= D1C7CE918DE9CE37AEF2BBB225FA4B81BA0C7D3236096C54DA38C4EE8D20702E
+  [PASS] signature with corrupted byte in s REJECTED
+  [PASS] signature with corrupted r rejected
+  [PASS] signature for a different hash rejected
+  [PASS] r = 0 rejected
+  [PASS] s = q rejected (range check)
+  [PASS] valid signature rejected under another public key
+  [PASS] 10 random keys / hashes: sign -> verify round trip
+  [PASS] edge hashes (0 -> e=1, 2^256-1 >= q) handled
+
+=== 6. Timing experiment: dependence on the secret scalar ===
+  scalar A: Hamming weight 1,   scalar B: Hamming weight 254 (mean of 5 runs)
+  double-and-add : A =     6.47 ms   B =    13.05 ms   ratio B/A = 2.02
+  Montgomery     : A =    13.14 ms   B =    13.12 ms   ratio B/A = 1.00
+  SecureMultiply (blinded ladder, 2 ladders + random point): 27.62 ms
+
+ALL TESTS PASSED (0 failed checks)
