@@ -33,30 +33,32 @@ uint64_t reverse_bits64(uint64_t x) {
     return x;
 }
 
-// 64x64 -> 128 carry-less multiplication: 64 итерации, только маски и сдвиги.
-void clmul64(uint64_t a, uint64_t b, uint64_t& lo, uint64_t& hi) {
-    uint64_t current_lo = a;
-    uint64_t current_hi = 0;
-    uint64_t result_lo = 0;
-    uint64_t result_hi = 0;
-
-    for (int i = 0; i < 64; ++i) {
-        const uint64_t mask = 0ULL - (b & 1ULL);
-        result_lo ^= current_lo & mask;
-        result_hi ^= current_hi & mask;
-
-        const uint64_t overflow = current_lo >> 63;
-        current_hi = (current_hi << 1) | overflow;
-        current_lo <<= 1;
-        b >>= 1;
+uint64_t clmul32_swar(uint32_t a, uint32_t b) {
+    constexpr uint64_t lanes = 0x1111111111111111ULL;
+    uint64_t result = 0;
+    // Собираем группы битов по остатку номера бита от деления на 4.
+    // В каждой группе восемь битов, поэтому сумма в 4-битной ячейке не больше 8.
+    for (int i = 0; i < 4; ++i) {
+        const uint64_t a_group = (a >> i) & lanes;
+        for (int j = 0; j < 4; ++j) {
+            const uint64_t b_group = (b >> j) & lanes;
+            const uint64_t product = (a_group * b_group) & lanes;
+            result ^= product << (i + j);
+        }
     }
-
-    lo = result_lo;
-    hi = result_hi;
+    return result;
 }
 
-void xor_bit(uint64_t p[4], int index, uint64_t mask) {
-    p[index >> 6] ^= mask & (1ULL << (index & 63));
+void clmul64(uint64_t a, uint64_t b, uint64_t& lo, uint64_t& hi) {
+    const uint32_t a_lo = static_cast<uint32_t>(a);
+    const uint32_t a_hi = static_cast<uint32_t>(a >> 32);
+    const uint32_t b_lo = static_cast<uint32_t>(b);
+    const uint32_t b_hi = static_cast<uint32_t>(b >> 32);
+    const uint64_t low = clmul32_swar(a_lo, b_lo);
+    const uint64_t high = clmul32_swar(a_hi, b_hi);
+    const uint64_t cross = clmul32_swar(a_lo ^ a_hi, b_lo ^ b_hi) ^ low ^ high;
+    lo = low ^ (cross << 32);
+    hi = high ^ (cross >> 32);
 }
 
 }  // namespace
@@ -100,27 +102,20 @@ void Gcm::gf128_mul_swar(uint8_t out[kBlock], const uint8_t x[kBlock], const uin
     const uint64_t p01_lo = pm_lo ^ p00_lo ^ p11_lo;
     const uint64_t p01_hi = pm_hi ^ p00_hi ^ p11_hi;
 
-    uint64_t p[4];
-    p[0] = p00_lo;
-    p[1] = p00_hi ^ p01_lo;
-    p[2] = p01_hi ^ p11_lo;
-    p[3] = p11_hi;
+    const uint64_t high_lo = p01_hi ^ p11_lo;
+    const uint64_t high_hi = p11_hi;
 
-    // Редукция по f(x) = x^128 + x^7 + x^2 + x + 1 (снизу вверх, 128 шагов).
-    for (int i = 255; i >= 128; --i) {
-        const uint64_t bit = (p[i >> 6] >> (i & 63)) & 1ULL;
-        const uint64_t mask = 0ULL - bit;
-        const int shift = i - 128;
+    // x^128 заменяется на 1 + x + x^2 + x^7.
+    const uint64_t overflow = (high_hi >> 63) ^ (high_hi >> 62) ^ (high_hi >> 57);
+    const uint64_t low = p00_lo ^ high_lo ^ (high_lo << 1) ^ (high_lo << 2) ^
+                         (high_lo << 7) ^ overflow ^ (overflow << 1) ^
+                         (overflow << 2) ^ (overflow << 7);
+    const uint64_t high = p00_hi ^ p01_lo ^ high_hi ^ (high_hi << 1) ^
+                          (high_hi << 2) ^ (high_hi << 7) ^
+                          (high_lo >> 63) ^ (high_lo >> 62) ^ (high_lo >> 57);
 
-        p[i >> 6] ^= mask & (1ULL << (i & 63));
-        xor_bit(p, shift + 7, mask);
-        xor_bit(p, shift + 2, mask);
-        xor_bit(p, shift + 1, mask);
-        xor_bit(p, shift, mask);
-    }
-
-    store_be64(out, reverse_bits64(p[0]));
-    store_be64(out + 8, reverse_bits64(p[1]));
+    store_be64(out, reverse_bits64(low));
+    store_be64(out + 8, reverse_bits64(high));
 }
 
 void Gcm::gf128_mul_ref(uint8_t out[kBlock], const uint8_t x[kBlock], const uint8_t y[kBlock]) {

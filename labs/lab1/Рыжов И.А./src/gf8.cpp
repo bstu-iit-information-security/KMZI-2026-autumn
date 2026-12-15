@@ -1,14 +1,42 @@
 #include "gf8.hpp"
 
+#include <stdexcept>
+
 namespace {
 
 uint8_t rotl8(uint8_t value, int shift) {
     return static_cast<uint8_t>((value << shift) | (value >> (8 - shift)));
 }
 
+bool is_irreducible_degree8(uint16_t poly) {
+    if ((poly >> 8) != 1u || (poly & 1u) == 0) {
+        return false;
+    }
+
+    // У приводимого многочлена степени 8 есть делитель степени не выше 4.
+    for (int degree = 1; degree <= 4; ++degree) {
+        const unsigned leading = 1u << degree;
+        for (unsigned divisor = leading | 1u; divisor < (leading << 1); divisor += 2) {
+            unsigned remainder = poly;
+            for (int shift = 8 - degree; shift >= 0; --shift) {
+                if ((remainder & (leading << shift)) != 0) {
+                    remainder ^= divisor << shift;
+                }
+            }
+            if (remainder == 0) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 Gf8::Gf8(uint16_t poly) : poly_(poly) {
+    if (!is_irreducible_degree8(poly)) {
+        throw std::invalid_argument("GF(2^8) requires an irreducible polynomial of degree 8");
+    }
     for (int value = 0; value < 256; ++value) {
         sbox_[value] = affine(static_cast<uint8_t>(value));
     }

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <stdexcept>
 
 namespace {
 
@@ -75,6 +76,17 @@ uint8_t schoolbook(uint8_t a, uint8_t b, uint16_t poly) {
 void test_gf8() {
     std::printf("\n== GF(2^8), p(x)=0x1F5 ==\n");
     const Gf8 field(Gf8::kPoly);
+
+    const uint16_t invalid_polys[] = {0x0F5, 0x301, 0x101};
+    for (const uint16_t poly : invalid_polys) {
+        bool rejected = false;
+        try {
+            const Gf8 invalid(poly);
+        } catch (const std::invalid_argument&) {
+            rejected = true;
+        }
+        check("некорректный модуль отклонён", rejected);
+    }
 
     const uint8_t sum = Gf8::add(0x57, 0x83);
     check("add(0x57,0x83)=0xD4", sum == 0xD4);
@@ -159,7 +171,6 @@ void test_swar() {
             state ^= state << 17;
             y[i] = static_cast<uint8_t>(state);
         }
-        // Крайние случаи: 0, 1, x^127.
         if (test == 0) {
             std::memset(x, 0, 16);
             std::memset(y, 0, 16);
@@ -168,17 +179,28 @@ void test_swar() {
             std::memset(y, 0, 16);
             x[0] = 0x80;
             y[0] = 0x80;
-        } else if (test == 2) {
+        } else if (test == 2) {  // x^0 * x^7
             std::memset(x, 0, 16);
             std::memset(y, 0, 16);
             x[0] = 0x80;
             y[0] = 0x01;
+        } else if (test == 3) {  // x^127 * x^127
+            std::memset(x, 0, 16);
+            std::memset(y, 0, 16);
+            x[15] = 0x01;
+            y[15] = 0x01;
+        } else if (test == 4) {
+            std::memset(x, 0xFF, 16);
+            std::memset(y, 0xFF, 16);
         }
 
         uint8_t swar[16];
         uint8_t ref[16];
         Gcm::gf128_mul_swar(swar, x, y);
         Gcm::gf128_mul_ref(ref, x, y);
+        if (test == 3) {
+            check("редукция x^127 * x^127", is_hex16(swar, "e6080000000000000000000000000003"));
+        }
         if (std::memcmp(swar, ref, 16) != 0) {
             ++fail;
         }
