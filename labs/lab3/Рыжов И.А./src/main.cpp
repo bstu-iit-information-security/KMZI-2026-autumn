@@ -205,20 +205,26 @@ int run_demo() {
     std::printf("\n== ECDH ==\n");
     U256 d1;
     U256 d2;
-    u256::set_word(d1, 1);
-    u256::set_word(d2, 2);
+    u256::from_hex(d1, "0123456789abcdeffedcba98765432100123456789abcdeffedcba9876543210");
+    u256::from_hex(d2, "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0");
 
-    PointAff q1;
-    PointAff q2;
-    U256 s1;
-    U256 s2;
-    const bool fixed_ecdh = StbSign::public_key(curve, d1, q1) &&
-                            StbSign::public_key(curve, d2, q2) &&
-                            StbSign::ecdh_shared(curve, d1, q2, s1) &&
+    PointAff q1{};
+    PointAff q2{};
+    U256 s1{};
+    U256 s2{};
+    const bool fixed_keys = StbSign::public_key(curve, d1, q1) &&
+                            StbSign::public_key(curve, d2, q2);
+    expect_true("фиксированные открытые ключи сформированы", fixed_keys);
+    expect_hex("Q_A.x (эталон Python)", q1.x,
+               "2f9296c6b4b49323d4c186e5963e0d8dc6d4576d348461097240a4920adab311");
+    expect_hex("Q_A.y (эталон Python)", q1.y,
+               "e919d1806cf4ac12946a07d56fc5bf751e97fa0e967b7754308ff391de93b58b");
+    const bool fixed_ecdh = fixed_keys && StbSign::ecdh_shared(curve, d1, q2, s1) &&
                             StbSign::ecdh_shared(curve, d2, q1, s2);
-    expect_true("dA=1, dB=2: общий секрет совпал", fixed_ecdh && u256::compare(s1, s2) == 0);
-    expect_hex("K = x(2G)", s1,
-               "2d8419e3d905d21e3611261dadc95bb35583090c2cadd0c807f53bb3828f0995");
+    expect_true("фиксированные ключи: общий секрет совпал",
+                fixed_ecdh && u256::compare(s1, s2) == 0);
+    expect_hex("K = x(d_A·Q_B) (эталон Python)", s1,
+               "3434186eb2b2ba03df80fee3d510aa0a2aba7e1a8800ed187c206ba23140d279");
 
     EcKeyPair alice;
     EcKeyPair bob;
@@ -239,31 +245,44 @@ int run_demo() {
                 bytes_hex(hash, sizeof(hash)) ==
                     "29b096a147560353175fd1d88e8630d0b24b0043a339967b154fe7ebc537c0d3");
 
-    // Независимый контрольный вектор: d = 1, k = 2, посчитан Python-скриптом
-    // по формулам СТБ 34.101.45.
-    StbSignature fixed_sig;
-    const U256 fixed_d = one;
-    const bool fixed_sign =
-        StbSign::sign_with_k(curve, fixed_d, hash, two_g_scalar, fixed_sig);
-    expect_true("фиксированная подпись (d=1, k=2) сформирована", fixed_sign);
+    // Вектор Python: d = d_A, отдельный фиксированный скаляр k.
+    U256 fixed_k;
+    u256::from_hex(fixed_k, "13579bdf2468ace00123456789abcdeffedcba98765432100011223344556677");
+    StbSignature fixed_sig{};
+    const bool fixed_sign = StbSign::sign_with_k(curve, d1, hash, fixed_k, fixed_sig);
+    expect_true("фиксированная подпись сформирована", fixed_sign);
     expect_hex("S0 (эталон Python)", fixed_sig.s0,
-               "00000000000000000000000000000000ffe58a656523a13a4ef41822bed815f4");
+               "00000000000000000000000000000000afe881ac62c79fafce7611f40af06361");
     expect_hex("S1 (эталон Python)", fixed_sig.s1,
-               "d64f695eb8a9fcace8a02e277179cf2d272c042d059e16471a16bf8aa22d8f42");
-    expect_true("фиксированная подпись верна", fixed_sign && StbSign::verify(curve, q1, hash, fixed_sig));
+               "15c4d817ccb4c826e2f7dea6fd00b1b12377153a8594b7cf1797934c599cfd5c");
+    expect_true("фиксированная подпись верна",
+                fixed_keys && fixed_sign && StbSign::verify(curve, q1, hash, fixed_sig));
 
     uint8_t serialized[StbSign::kSignatureLen];
     StbSign::serialize(fixed_sig, serialized);
     expect_true("|S| = 48 байт, S = S0 || S1",
                 bytes_hex(serialized, sizeof(serialized)) ==
-                    "ffe58a656523a13a4ef41822bed815f4"
-                    "d64f695eb8a9fcace8a02e277179cf2d272c042d059e16471a16bf8aa22d8f42");
+                    "afe881ac62c79fafce7611f40af06361"
+                    "15c4d817ccb4c826e2f7dea6fd00b1b12377153a8594b7cf1797934c599cfd5c");
 
     StbSignature parsed;
     expect_true("deserialize(serialize(S)) = S",
                 StbSign::deserialize(serialized, parsed) &&
                     u256::compare(parsed.s0, fixed_sig.s0) == 0 &&
                     u256::compare(parsed.s1, fixed_sig.s1) == 0);
+
+    const U256 invalid_scalars[] = {U256{}, fn.modulus()};
+    bool invalid_rejected = fixed_keys;
+    for (const U256& invalid : invalid_scalars) {
+        PointAff invalid_key;
+        U256 invalid_shared;
+        StbSignature invalid_sig;
+        invalid_rejected &= !StbSign::public_key(curve, invalid, invalid_key);
+        invalid_rejected &= !StbSign::ecdh_shared(curve, invalid, q2, invalid_shared);
+        invalid_rejected &= !StbSign::sign_with_k(curve, invalid, hash, fixed_k, invalid_sig);
+        invalid_rejected &= !StbSign::sign_with_k(curve, d1, hash, invalid, invalid_sig);
+    }
+    expect_true("секретные скаляры 0 и q отвергаются", invalid_rejected);
 
     StbSignature sig;
     const bool signed_ok = StbSign::sign(curve, alice.d, hash, sig);
