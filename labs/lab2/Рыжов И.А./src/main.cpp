@@ -182,6 +182,12 @@ void test_modexp() {
     reference_mod_exp(reference, base, exponent, modulus);
     check("открытая экспонента = binary", out.cmp(reference) == 0);
 
+    modulus.set_u64(0xFFFFFFFFFFFFFFC5ULL);
+    base.set_u64(0xFFFFFFFFFFFFFFC4ULL);
+    exponent.set_u64(2);
+    check("(N-1)^2 mod N = 1 для N около 2^64",
+          RsaMath::mod_exp(out, base, exponent, modulus) && out.as_u64() == 1);
+
     RsaKey key;
     load_test_key(key);
     Bn big_base;

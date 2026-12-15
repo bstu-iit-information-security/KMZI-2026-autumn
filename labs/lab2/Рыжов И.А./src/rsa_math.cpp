@@ -17,58 +17,6 @@ uint32_t neg_inverse(uint32_t odd) {
     return 0u - inverse;
 }
 
-void montgomery_mul(uint32_t* result, const uint32_t* left, const uint32_t* right, const uint32_t* modulus,
-                    uint32_t n0, int limbs) {
-    uint32_t acc[Bn::kLimbs + 2] = {};
-    for (int i = 0; i < limbs; ++i) {
-        uint64_t carry = 0;
-        for (int j = 0; j < limbs; ++j) {
-            const uint64_t sum = static_cast<uint64_t>(acc[j]) + static_cast<uint64_t>(left[j]) * right[i] + carry;
-            acc[j] = static_cast<uint32_t>(sum);
-            carry = sum >> 32;
-        }
-        uint64_t top = static_cast<uint64_t>(acc[limbs]) + carry;
-        acc[limbs] = static_cast<uint32_t>(top);
-        acc[limbs + 1] = static_cast<uint32_t>(top >> 32);
-
-        const uint32_t m = acc[0] * n0;
-        carry = static_cast<uint64_t>(acc[0]) + static_cast<uint64_t>(m) * modulus[0];
-        carry >>= 32;
-        for (int j = 1; j < limbs; ++j) {
-            const uint64_t sum = static_cast<uint64_t>(acc[j]) + static_cast<uint64_t>(m) * modulus[j] + carry;
-            acc[j - 1] = static_cast<uint32_t>(sum);
-            carry = sum >> 32;
-        }
-        top = static_cast<uint64_t>(acc[limbs]) + carry;
-        acc[limbs - 1] = static_cast<uint32_t>(top);
-        acc[limbs] = acc[limbs + 1] + static_cast<uint32_t>(top >> 32);
-        acc[limbs + 1] = 0;
-    }
-
-    auto not_smaller = [&]() {
-        if (acc[limbs] != 0) {
-            return true;
-        }
-        for (int i = limbs - 1; i >= 0; --i) {
-            if (acc[i] != modulus[i]) {
-                return acc[i] > modulus[i];
-            }
-        }
-        return true;
-    };
-    for (int pass = 0; pass < 2 && not_smaller(); ++pass) {
-        uint64_t borrow = 0;
-        for (int i = 0; i < limbs; ++i) {
-            const uint32_t current = acc[i];
-            const uint64_t need = static_cast<uint64_t>(modulus[i]) + borrow;
-            acc[i] = static_cast<uint32_t>(static_cast<uint64_t>(current) - need);
-            borrow = static_cast<uint64_t>(current) < need ? 1 : 0;
-        }
-        acc[limbs] -= static_cast<uint32_t>(borrow);
-    }
-    std::memcpy(result, acc, static_cast<std::size_t>(limbs) * sizeof(uint32_t));
-}
-
 uint32_t limbs_equal(const uint32_t* left, const uint32_t* right, int limbs) {
     uint32_t diff = 0;
     for (int i = 0; i < limbs; ++i) {
@@ -113,8 +61,9 @@ uint32_t ct_sub(uint32_t* out, const uint32_t* left, const uint32_t* right, int 
     for (int i = 0; i < limbs; ++i) {
         const uint64_t rhs = static_cast<uint64_t>(right[i]) + borrow;
         const uint32_t lhs = left[i];
-        out[i] = static_cast<uint32_t>(static_cast<uint64_t>(lhs) - rhs);
-        borrow = static_cast<uint64_t>(lhs) < rhs ? 1u : 0u;
+        const uint64_t difference = lhs - rhs;
+        out[i] = static_cast<uint32_t>(difference);
+        borrow = static_cast<uint32_t>(difference >> 63);
     }
     return borrow;
 }
@@ -123,6 +72,42 @@ void ct_select(uint32_t* out, const uint32_t* left, const uint32_t* right, uint3
     for (int i = 0; i < limbs; ++i) {
         out[i] = (left[i] & ~mask) | (right[i] & mask);
     }
+}
+
+void montgomery_mul(uint32_t* result, const uint32_t* left, const uint32_t* right, const uint32_t* modulus,
+                    uint32_t n0, int limbs) {
+    uint32_t acc[Bn::kLimbs + 2] = {};
+    for (int i = 0; i < limbs; ++i) {
+        uint64_t carry = 0;
+        for (int j = 0; j < limbs; ++j) {
+            const uint64_t sum = static_cast<uint64_t>(acc[j]) + static_cast<uint64_t>(left[j]) * right[i] + carry;
+            acc[j] = static_cast<uint32_t>(sum);
+            carry = sum >> 32;
+        }
+        uint64_t top = static_cast<uint64_t>(acc[limbs]) + carry;
+        acc[limbs] = static_cast<uint32_t>(top);
+        acc[limbs + 1] = static_cast<uint32_t>(top >> 32);
+
+        const uint32_t m = acc[0] * n0;
+        carry = static_cast<uint64_t>(acc[0]) + static_cast<uint64_t>(m) * modulus[0];
+        carry >>= 32;
+        for (int j = 1; j < limbs; ++j) {
+            const uint64_t sum = static_cast<uint64_t>(acc[j]) + static_cast<uint64_t>(m) * modulus[j] + carry;
+            acc[j - 1] = static_cast<uint32_t>(sum);
+            carry = sum >> 32;
+        }
+        top = static_cast<uint64_t>(acc[limbs]) + carry;
+        acc[limbs - 1] = static_cast<uint32_t>(top);
+        acc[limbs] = acc[limbs + 1] + static_cast<uint32_t>(top >> 32);
+        acc[limbs + 1] = 0;
+    }
+
+    // При приведённых операндах acc < 2 * modulus, достаточно одного вычитания.
+    uint32_t difference[kWords];
+    const uint32_t borrow = ct_sub(difference, acc, modulus, limbs);
+    const uint64_t top_difference = static_cast<uint64_t>(acc[limbs]) - borrow;
+    const uint32_t keep_acc = static_cast<uint32_t>(top_difference >> 63);
+    ct_select(result, difference, acc, ct_mask(keep_acc), limbs);
 }
 
 void ct_shr1(uint32_t* out, const uint32_t* value, int limbs) {
