@@ -1,0 +1,5 @@
+ipykernel==7.4.0
+matplotlib==3.11.2
+numpy==2.5.5
+qiskit==2.6.3
+qiskit-aer==0.18.4
