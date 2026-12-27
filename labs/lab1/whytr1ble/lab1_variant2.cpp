@@ -1,5 +1,5 @@
-// KMZI, laboratory 1, variant 2: GF(2^8), BelT block cipher, BelT-GCM.
-// Build with a C++20 compiler and run: the program checks the algorithms.
+
+
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -18,7 +18,7 @@ using Block = std::array<Byte, 16>;
 using Key = std::array<Byte, 32>;
 using Nonce = std::array<Byte, 12>;
 
-// 1. Arithmetic in GF(2^8). Variant 2 uses modulus 0x14D.
+
 struct GF256 {
     std::uint16_t polynomial;
     explicit GF256(std::uint16_t p) : polynomial(p) {
@@ -38,7 +38,7 @@ struct GF256 {
         return result;
     }
 
-    Byte inverse(Byte a) const { // a^254; inverse(0) = 0 by convention.
+    Byte inverse(Byte a) const {
         const Byte a2 = multiply(a, a), a4 = multiply(a2, a2);
         const Byte a8 = multiply(a4, a4), a16 = multiply(a8, a8);
         const Byte a32 = multiply(a16, a16), a64 = multiply(a32, a32);
@@ -55,11 +55,11 @@ struct GF256 {
             sbox[i] = Byte(x ^ std::rotl(x, 1) ^ std::rotl(x, 2) ^
                            std::rotl(x, 3) ^ std::rotl(x, 4) ^ 0x63u);
         }
-        return sbox; // Demonstrates field-derived S-box; BelT uses its own H.
+        return sbox;
     }
 };
 
-// GHASH multiplication in GF(2^128), modulo x^128+x^7+x^2+x+1.
+
 Block gf128_multiply(const Block& x, const Block& y) {
     Block product{}, v = y;
     for (unsigned bit = 0; bit < 128; ++bit) {
@@ -82,15 +82,15 @@ void ghash_step(Block& state, const Block& h, const Block& input) {
     state = gf128_multiply(state, h);
 }
 
-// 2. BelT block encryption. Its fixed H permutation is rebuilt without a
-// secret-indexed table: every call runs the same recurrence and masked XOR.
+
+
 Byte equal_mask(Byte a, Byte b) {
     const std::uint32_t d = std::uint32_t(a ^ b);
-    return Byte(0u - ((d - 1u) >> 31)); // 0xFF iff a == b.
+    return Byte(0u - ((d - 1u) >> 31));
 }
 
 Byte belt_h(Byte x) {
-    Byte answer = Byte(0x8eu & equal_mask(x, 11)); // H[10]=0; H[11]=0x8E.
+    Byte answer = Byte(0x8eu & equal_mask(x, 11));
     Byte t = 0x8e;
     for (unsigned index = 12; index <= 265; ++index) {
         for (unsigned i = 0; i < 116; ++i) {
@@ -111,7 +111,7 @@ void write32(Byte* p, std::uint32_t x) {
     for (unsigned i = 0; i < 4; ++i) { p[i] = Byte(x); x >>= 8; }
 }
 
-// СТБ 34.101.31-2020, 8.1.2. Размер ключа известен при компиляции.
+
 template <std::size_t N>
 Key expand_key(const std::array<Byte, N>& input) {
     static_assert(N == 16 || N == 24 || N == 32);
@@ -165,7 +165,7 @@ struct Belt {
     }
 };
 
-// 3. GCM for a 96-bit nonce and 128-bit tag. Never repeat a nonce with a key.
+
 void check_length(std::size_t aad, std::size_t text) {
     constexpr std::uint64_t max_bits_bytes = std::numeric_limits<std::uint64_t>::max() / 8;
     if (aad > max_bits_bytes || text > max_bits_bytes ||
@@ -227,7 +227,7 @@ std::vector<Byte> counter_xor(const Belt& belt, Block counter,
 bool equal_tag(const Block& a, const Block& b) {
     Byte difference = 0;
     for (unsigned i = 0; i < 16; ++i) difference |= Byte(a[i] ^ b[i]);
-    return difference == 0; // OR is essential: XORing all differences can cancel.
+    return difference == 0;
 }
 
 struct Sealed { std::vector<Byte> ciphertext; Block tag; };
@@ -247,7 +247,7 @@ bool open(const Belt& belt, const Nonce& nonce, const std::vector<Byte>& aad,
     check_length(aad.size(), ciphertext.size());
     const Block j0 = counter0(nonce);
     if (!equal_tag(tag, make_tag(belt, j0, aad, ciphertext))) return false;
-    plaintext = counter_xor(belt, j0, ciphertext); // Never release unauthenticated text.
+    plaintext = counter_xor(belt, j0, ciphertext);
     return true;
 }
 
@@ -286,7 +286,7 @@ void expect(bool condition, const char* message) {
 
 void selftest() {
     const GF256 gf(0x14d);
-    // Независимая проверка: сначала полное произведение, затем деление столбиком.
+
     for (unsigned a = 0; a < 256; ++a) {
         for (unsigned b = 0; b < 256; ++b) {
             unsigned product = 0;
@@ -333,7 +333,7 @@ void selftest() {
     const auto aad = from_hex("10111213141516");
     const auto message = from_hex("202122232425262728292a2b2c2d2e2f30313233343536");
     auto packet = seal(belt, nonce, aad, message);
-    // Локальный вектор БелТ-GCM, сверенный независимым расчётом.
+
     expect(packet.ciphertext == from_hex("b6723267904020a119364cd986717fd2592ae1d0ca7a30") &&
            packet.tag == fixed_hex<16>("44dc9fdeca7214c624f6d7a849716af3"), "GCM vector");
     auto counter = fixed_hex<16>("000102030405060708090a0b00ffffff");
