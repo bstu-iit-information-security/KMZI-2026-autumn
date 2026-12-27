@@ -1,0 +1,10 @@
+qiskit==2.6.3
+qiskit-aer==0.17.2
+numpy==2.5.5
+matplotlib==3.11.2
+ipython==9.19.1
+ipykernel==7.4.0
+nbformat==5.11.1
+ploomber-engine==0.0.33
+jupyterlab==4.7.0
+sympy==1.14.0
