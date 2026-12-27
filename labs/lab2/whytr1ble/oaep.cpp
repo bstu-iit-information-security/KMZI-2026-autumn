@@ -18,8 +18,8 @@ Seed label_hash() noexcept {
     return sha384(&empty, 0);
 }
 
-// Вход и выход имеют публичные длины до db_len.
-// Буфер вмещает Z и четырёхбайтовый счётчик в сетевом порядке.
+
+
 void make_mask(const Byte* data, std::size_t size,
                Byte* out, std::size_t length) noexcept {
     std::array<Byte, db_len + 4> input{};
@@ -36,12 +36,12 @@ void make_mask(const Byte* data, std::size_t size,
     }
 }
 
-// Для ненулевого x старший бит x либо его отрицания равен единице.
+
 constexpr Word is_zero(Word x) noexcept {
     return 1u ^ ((x | (0u - x)) >> 31);
 }
 
-} // namespace
+}
 
 bool mgf1(const Byte* data, std::size_t size, Byte* out, std::size_t length) noexcept {
     if (size > db_len || length > db_len ||
@@ -94,14 +94,14 @@ Decoded oaep_decode(const Block& in) noexcept {
         db[i] ^= masked_db[i];
     }
 
-    // OR удерживает все ошибки, в том числе две одинаковые разности.
+
     Word bad = in[0];
     const auto hash = label_hash();
     for (std::size_t i = 0; i < h; ++i) {
         bad |= static_cast<Word>(db[i] ^ hash[i]);
     }
 
-    // До первого 0x01 разрешены только нули. Проверяем все 159 позиций.
+
     Word looking = 1;
     Word padding = 0;
     for (std::size_t i = h; i < db_len; ++i) {
@@ -117,9 +117,9 @@ Decoded oaep_decode(const Block& in) noexcept {
     padding &= keep;
     const std::size_t size = (max_message - padding) & keep;
 
-    // Начинаем с DB[h+1..]. До M осталось пропустить ровно |PS| байт.
-    // Восемь проходов выбирают сдвиги 1, 2, ..., 128 по битам |PS|.
-    // Адреса зависят лишь от номера прохода и позиции. Хвост всегда нулевой.
+
+
+
     std::array<Byte, 2 * max_message> window{};
     std::copy_n(db.begin() + h + 1, max_message, window.begin());
     for (std::size_t step = 1; step <= max_message; step *= 2) {
@@ -139,4 +139,4 @@ Decoded oaep_decode(const Block& in) noexcept {
     return result;
 }
 
-} // namespace lab
+}

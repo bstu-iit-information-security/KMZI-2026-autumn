@@ -43,8 +43,8 @@ int demo(const std::uint8_t* message, std::size_t length) {
     std::puts("\nСовпадение: да");
     return 0;
 }
-} // namespace
-} // namespace lab
+}
+}
 
 int main(int argc, char** argv) {
     using namespace lab;

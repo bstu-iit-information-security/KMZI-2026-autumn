@@ -24,7 +24,7 @@ Word small_mod(const Half& n, Word m) {
     return r;
 }
 
-// Равномерная выборка из [2, n - 2] без смещения от операции %.
+
 Half witness(const Half& minus_one) {
     const auto bits = bit_length(minus_one);
     const auto words = (bits + 63) / 64;
@@ -42,15 +42,15 @@ Half make_prime() {
     for (;;) {
         random_bytes(x.data(), sizeof(Word) * x.size());
         x.front() |= 1;
-        x.back() |= Word(3) << 62; // два старших бита гарантируют 2048 бит у N
+        x.back() |= Word(3) << 62;
         if (small_mod(x, public_e) != 1 && probable_prime(x)) return x;
     }
 }
-} // namespace
+}
 
 bool probable_prime(const Half& n) {
     if (n == Half{} || n == Half{1}) return false;
-    // Отсев малых делителей. Проверять также нечётные составные допустимо.
+
     if (!(n[0] & 1)) return n == Half{2};
     for (Word i = 3; i <= 1023; i += 2)
         if (!small_mod(n, i)) return n == Half{i};
@@ -96,4 +96,4 @@ Key generate_key() {
     key.q_inv = inverse(key.q, key.p);
     return key;
 }
-} // namespace lab
+}

@@ -78,7 +78,7 @@ void vector_tests() {
         "MGF1 abc, 64 байта");
     check(mgf1(nullptr, 0, nullptr, 0) && !mgf1(abc, 3, mask.data(), 208),
           "Границы MGF1");
-    // Фиксированный seed допустим только в тестовом векторе.
+
     Seed seed{};
     for (std::size_t i = 0; i < seed.size(); ++i) seed[i] = Byte(i);
     Block em{};
@@ -96,7 +96,7 @@ void vector_tests() {
     std::puts("[OK] SHA-384 (3 вектора), MGF1, все 256 байт эталона OAEP");
 }
 
-// Формируем тестовый EM из заданного DB, чтобы независимо проверить поля.
+
 Block mask_db(const Db& db) {
     Seed seed{};
     Block em{};
@@ -178,7 +178,7 @@ void rsa_tests() {
     std::puts("[OK] RSA-OAEP 159 длин (0..158), отказ 159 байт, новый seed");
     std::puts("[OK] Искажённый шифротекст, 0, N и 2^2048-1 дают единый отказ и нули");
 }
-} // namespace
+}
 
 void self_test() {
     arithmetic_tests();
@@ -187,4 +187,4 @@ void self_test() {
     rsa_tests();
     std::puts("Все проверки пройдены.");
 }
-} // namespace lab
+}

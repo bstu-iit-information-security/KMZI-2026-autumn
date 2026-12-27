@@ -13,8 +13,8 @@
 
 namespace lab {
 namespace {
-// Счётчик тактов только для своего потока в пользовательском режиме.
-// При отсутствии аппаратного доступа явно обозначаем единицы замены.
+
+
 class Counter {
     int fd_ = -1;
 public:
@@ -88,7 +88,7 @@ Word measure(const Counter& counter, F action, const T& expected) {
     return end - start;
 }
 
-// Сравнение выполняется уже за пределами измеряемого участка.
+
 struct Answer {
     Decoded result;
     bool operator==(const Answer& other) const {
@@ -113,7 +113,7 @@ void pairs(Samples<N>& a, Samples<N>& b, F left, G right) {
         }
     }
 }
-} // namespace
+}
 
 void benchmark() {
     const Rsa rsa(generate_key());
@@ -157,4 +157,4 @@ void benchmark() {
     std::printf("Ускорение CRT по медианам: %.3fx\n", double(slow) / double(fast));
     std::puts("Замеры не доказывают постоянное время.");
 }
-} // namespace lab
+}

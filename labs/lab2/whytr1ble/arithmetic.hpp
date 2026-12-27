@@ -9,7 +9,7 @@ namespace lab {
 using Word = std::uint64_t;
 using Double = __uint128_t;
 
-// Младшее слово идёт первым. Длина задаётся во время компиляции.
+
 template<std::size_t W>
 using UInt = std::array<Word, W>;
 
@@ -32,8 +32,8 @@ std::array<std::uint8_t, 8 * W> to_bytes(const UInt<W>& x) noexcept {
     return out;
 }
 
-// Результат по модулю 2^(64W). Возвращается перенос или заём.
-// Допускается совпадение out с одним из аргументов.
+
+
 template<std::size_t W>
 Word add(const UInt<W>& a, const UInt<W>& b, UInt<W>& out) noexcept {
     Word carry = 0;
@@ -65,7 +65,7 @@ UInt<W> select_words(const UInt<W>& a, const UInt<W>& b, Word choose_b) noexcept
     return out;
 }
 
-// 0 <= (high * R + low) < 2m, R = 2^(64W).
+
 template<std::size_t W>
 UInt<W> reduce_once(const UInt<W>& low, Word high, const UInt<W>& m) noexcept {
     UInt<W> diff{};
@@ -73,7 +73,7 @@ UInt<W> reduce_once(const UInt<W>& low, Word high, const UInt<W>& m) noexcept {
     return select_words(low, diff, high | (borrow ^ 1));
 }
 
-// Один шаг двоичного деления. Начальное условие: x < m.
+
 template<std::size_t W>
 UInt<W> append_bit(UInt<W> x, Word bit, const UInt<W>& m) noexcept {
     for (std::size_t i = 0; i < W; ++i) {
@@ -117,7 +117,7 @@ void cswap(UInt<W>& a, UInt<W>& b, Word bit) noexcept {
     }
 }
 
-// Контекст REDC для нечётного модуля m > 1. Внутреннее представление xR mod m.
+
 template<std::size_t W>
 class Montgomery {
     using Int = UInt<W>;
@@ -128,7 +128,7 @@ public:
     explicit Montgomery(const Int& m) : m_(m) {
         if ((m[0] & 1) == 0 || m == Int{1})
             throw std::invalid_argument("Нужен нечётный модуль больше единицы");
-        // Шесть шагов Ньютона удваивают точность с 1 до 64 бит.
+
         Word inv = 1;
         for (unsigned i = 0; i < 6; ++i) inv *= 2 - m[0] * inv;
         neg_inv_ = Word(0) - inv;
@@ -139,8 +139,8 @@ public:
             rr_ = append_bit(rr_, 0, m_);
     }
 
-    // a,b < m. На каждом шаге добавляем кратное m так, что t[i] обнуляется.
-    // Бит за верхней границей текущей строки учитывается в следующей строке.
+
+
     Int mul(const Int& a, const Int& b) const noexcept {
         auto t = product(a, b);
         Word high = 0;
@@ -165,8 +165,8 @@ public:
         return mul(mul(a, rr_), b);
     }
 
-    // Вход: base < m. Bits задаётся при компиляции; секретные показатели
-    // обрабатываются на всей ширине, включая нули слева.
+
+
     template<std::size_t Bits = 64 * W>
     Int ladder(const Int& base, const Int& exponent) const noexcept {
         static_assert(Bits > 0 && Bits <= 64 * W);
@@ -182,7 +182,7 @@ public:
     }
 };
 
-// Ниже — только генерация ключей, переменное время допустимо для этого модуля.
+
 template<std::size_t W>
 std::size_t bit_length(const UInt<W>& x) noexcept {
     for (std::size_t i = W; i-- > 0;)
@@ -200,7 +200,7 @@ void shift_right(UInt<W>& a) noexcept {
     }
 }
 
-// Деление с остатком для Евклида. Остаток возвращается в a.
+
 template<std::size_t W>
 UInt<W> divide(UInt<W>& a, UInt<W> b) {
     const auto na = bit_length(a), nb = bit_length(b);
@@ -220,17 +220,17 @@ UInt<W> divide(UInt<W>& a, UInt<W> b) {
 
 template<std::size_t W>
 struct Bezout {
-    UInt<W> gcd, coefficient; // a * coefficient = gcd(a,m) mod m
+    UInt<W> gcd, coefficient;
 };
 
-// Расширенный Евклид. Для 0 < a < m коэффициенты при a чередуют знаки,
-// их абсолютные значения не больше m/gcd. Нужен только один столбец.
+
+
 template<std::size_t W>
 Bezout<W> extended_gcd(UInt<W> a, const UInt<W>& m) {
     UInt<W> r = m, prev{}, cur{1}, tmp{};
     if (a == UInt<W>{} || !sub(a, m, tmp))
         throw std::invalid_argument("Для Евклида нужно 0 < a < m");
-    bool negative = true; // условный знак нулевого начального коэффициента
+    bool negative = true;
     while (a != UInt<W>{}) {
         const auto quotient = divide(r, a);
         const auto wide = product(quotient, cur);
@@ -253,4 +253,4 @@ UInt<W> inverse(const UInt<W>& a, const UInt<W>& m) {
     if (t.gcd != UInt<W>{1}) throw std::domain_error("Нет обратного элемента");
     return t.coefficient;
 }
-} // namespace lab
+}

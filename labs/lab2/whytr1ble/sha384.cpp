@@ -8,7 +8,7 @@ namespace {
 using Word = std::uint64_t;
 using State = std::array<Word, 8>;
 
-// FIPS 180-4, § 4.2.3. Константы раундов SHA-384 и SHA-512 совпадают.
+
 constexpr std::array<Word, 80> k = {
     0x428a2f98d728ae22, 0x7137449123ef65cd, 0xb5c0fbcfec4d3b2f, 0xe9b5dba58189dbbc,
     0x3956c25bf348b538, 0x59f111f1b605d019, 0x923f82a4af194f9b, 0xab1c5ed5da6d8118,
@@ -76,10 +76,10 @@ void compress(State& state, const std::uint8_t* block) noexcept {
         state[i] += delta[i];
 }
 
-} // namespace
+}
 
 std::array<std::uint8_t, 48> sha384(const std::uint8_t* data, std::size_t length) noexcept {
-    // Собственный начальный вектор SHA-384 из FIPS 180-4, § 5.3.4.
+
     State state{
         0xcbbb9d5dc1059ed8, 0x629a292a367cd507, 0x9159015a3070dd17, 0x152fecd8f70e5939,
         0x67332667ffc00b31, 0x8eb44a8768581511, 0xdb0c2e0d64f98fa7, 0x47b5481dbefa4fa4
@@ -92,7 +92,7 @@ std::array<std::uint8_t, 48> sha384(const std::uint8_t* data, std::size_t length
         length -= 128;
     }
 
-    // За байтом 0x80 нужны ещё 16 байт для исходной длины в битах.
+
     std::array<std::uint8_t, 128> tail{};
     if (length != 0)
         std::memcpy(tail.data(), data, length);
@@ -111,4 +111,4 @@ std::array<std::uint8_t, 48> sha384(const std::uint8_t* data, std::size_t length
     return digest;
 }
 
-} // namespace lab
+}

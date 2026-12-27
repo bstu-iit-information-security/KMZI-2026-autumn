@@ -13,4 +13,4 @@ struct Key {
 void random_bytes(void* data, std::size_t length);
 bool probable_prime(const Half& n);
 Key generate_key();
-} // namespace lab
+}

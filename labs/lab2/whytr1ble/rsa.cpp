@@ -17,7 +17,7 @@ Full Rsa::raw_crt(const Full& c) const noexcept {
     const auto m1 = mod_p_.ladder(remainder(c, key_.p), key_.dp);
     const auto m2 = mod_q_.ladder(remainder(c, key_.q), key_.dq);
 
-    // Гарнер. Так как q < p, разность лежит строго между -p и p.
+
     Half diff{}, lifted{};
     const Word borrow = sub(m1, m2, diff);
     add(diff, key_.p, lifted);
@@ -37,7 +37,7 @@ bool Rsa::encrypt(const std::uint8_t* message, std::size_t length, Block& out) c
         out.fill(0);
         return false;
     }
-    // EM[0] = 0, поэтому целое строго меньше 2048-битного N.
+
     out = to_bytes(raw_encrypt(from_bytes<32>(em)));
     return true;
 }
@@ -56,4 +56,4 @@ Decoded Rsa::decrypt(const Block& ciphertext) const noexcept {
     decoded.ok = valid != 0;
     return decoded;
 }
-} // namespace lab
+}
