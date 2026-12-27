@@ -1,0 +1,752 @@
+Примечание к эксперименту: реальный локальный TLS-обмен записан через ретранслятор; PCAPNG создан text2pcap, сетевые заголовки синтетические. Прямой tcpdump-захват не выполнялся.
+
+
+$ date -u
+Sun Dec 27 07:52:31 UTC 2026
+[exit 0]
+
+$ openssl version
+OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.9 29 Sep 2026)
+[exit 0]
+
+$ curl -V
+curl 8.14.1 (x86_64-pc-linux-gnu) libcurl/8.14.1 OpenSSL/3.5.9 zlib/1.3.1 brotli/1.1.0 zstd/1.5.7 libidn2/2.3.8 libpsl/0.21.2 libssh2/1.11.1 nghttp2/1.64.0 nghttp3/1.8.0 librtmp/2.3 OpenLDAP/2.6.10
+Release-Date: 2025-06-04, security patched: 8.14.1-2+deb13u7
+[exit 0]
+
+$ nginx -v
+nginx version: nginx/1.26.3
+[exit 0]
+
+$ tshark -v
+TShark (Wireshark) 4.4.19.
+
+[exit 0]
+
+$ tcpdump --version
+tcpdump version 4.99.5
+libpcap version 1.10.5 (with TPACKET_V3)
+[exit 0]
+
+$ openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out root.key
+
+[exit 0]
+
+$ openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out inter.key
+
+[exit 0]
+
+$ openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out server.key
+
+[exit 0]
+
+$ openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out revoked.key
+
+[exit 0]
+
+$ openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out other.key
+
+[exit 0]
+
+$ openssl req -new -x509 -key root.key -days 3650 -sha256 -set_serial 1 -subj "/CN=Lab root CA" -addext basicConstraints=critical,CA:TRUE,pathlen:1 -addext keyUsage=critical,keyCertSign,cRLSign -addext subjectKeyIdentifier=hash -out root.crt
+
+[exit 0]
+
+$ openssl req -new -x509 -key root.key -days 3650 -sha256 -set_serial 2 -subj "/CN=Lab root CA" -addext basicConstraints=critical,CA:TRUE,pathlen:0 -addext keyUsage=critical,keyCertSign,cRLSign -addext subjectKeyIdentifier=hash -out zero.crt
+
+[exit 0]
+
+$ openssl req -new -x509 -key other.key -days 3650 -sha256 -set_serial 3 -subj "/CN=Lab other CA" -addext basicConstraints=critical,CA:TRUE,pathlen:1 -addext keyUsage=critical,keyCertSign,cRLSign -addext subjectKeyIdentifier=hash -out other.crt
+
+[exit 0]
+
+$ openssl req -new -key inter.key -subj "/CN=Lab Intermediate" -out inter.csr
+
+[exit 0]
+
+$ openssl x509 -req -in inter.csr -CA root.crt -CAkey root.key -set_serial 10 -sha256 -days 1825 -extfile ca.cnf -extensions inter -out inter.crt
+Certificate request self-signature ok
+subject=CN=Lab Intermediate
+[exit 0]
+
+$ openssl req -new -key server.key -subj /CN=localhost -out server.csr
+
+[exit 0]
+
+$ openssl ca -config ca.cnf -batch -extensions leaf -in server.csr -notext -out server.crt
+Using configuration from ca.cnf
+Check that the request matches the signature
+Signature ok
+The Subject's Distinguished Name is as follows
+commonName            :ASN.1 12:'localhost'
+Certificate is to be certified until Dec 27 07:52:37 2027 GMT (365 days)
+
+Write out database with 1 new entries
+Database updated
+[exit 0]
+
+$ openssl req -new -key revoked.key -subj /CN=localhost -out revoked.csr
+
+[exit 0]
+
+$ openssl ca -config ca.cnf -batch -extensions leaf -in revoked.csr -notext -out revoked.crt
+Using configuration from ca.cnf
+Check that the request matches the signature
+Signature ok
+The Subject's Distinguished Name is as follows
+commonName            :ASN.1 12:'localhost'
+Certificate is to be certified until Dec 27 07:52:37 2027 GMT (365 days)
+
+Write out database with 1 new entries
+Database updated
+[exit 0]
+
+$ openssl x509 -in root.crt -noout -text
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number: 1 (0x1)
+        Signature Algorithm: sha256WithRSAEncryption
+        Issuer: CN=Lab root CA
+        Validity
+            Not Before: Dec 27 07:52:37 2026 GMT
+            Not After : Dec 24 07:52:37 2036 GMT
+        Subject: CN=Lab root CA
+        Subject Public Key Info:
+            Public Key Algorithm: rsaEncryption
+                Public-Key: (3072 bit)
+                Modulus:
+                    00:d1:22:f5:8a:2c:f8:a2:6c:65:1a:5c:94:6d:61:
+                    4d:ed:ea:3d:c3:c5:32:ce:d3:b1:03:43:99:c6:2f:
+                    bd:4d:b5:7d:92:59:60:5f:c8:7b:b7:fe:47:25:6b:
+                    b6:32:41:2c:84:99:ff:8a:0f:d6:0d:9f:81:fc:27:
+                    5a:e0:79:69:f1:c5:cc:0e:ed:54:ca:2f:b8:5a:2e:
+                    3e:a0:3f:b2:34:a3:45:54:02:81:08:19:1e:f8:b3:
+                    60:db:37:bc:d6:65:0c:af:3c:66:aa:1b:07:11:87:
+                    f0:1d:ca:75:f2:16:fd:2d:0e:6d:4c:90:1b:8e:ce:
+                    c3:4b:75:0a:7a:9c:ad:19:58:e8:ea:19:33:de:5d:
+                    5b:11:fb:a4:9d:e9:51:90:a8:74:1d:11:c3:81:e8:
+                    0b:84:3d:77:45:dc:34:f4:ce:3b:cd:0c:aa:78:c4:
+                    42:13:28:e9:81:cc:fd:4d:60:59:6b:e5:48:65:98:
+                    ae:58:80:6d:d2:f9:fe:16:8b:7c:bb:5a:32:55:ae:
+                    44:af:b9:17:cb:26:0c:1c:bb:09:ed:04:1f:af:38:
+                    22:3d:7b:72:8a:7f:be:89:18:00:24:c4:18:53:58:
+                    9b:cd:c5:71:09:0e:b8:68:b1:94:ac:d7:a0:55:62:
+                    e9:36:ed:85:a9:45:6c:e7:4a:bf:9c:da:6d:55:be:
+                    e4:c1:39:62:c2:45:7a:68:79:f6:82:6d:f1:d3:87:
+                    77:18:ef:90:5e:b6:e9:cc:ce:34:e2:98:60:2d:4d:
+                    93:77:d7:85:c9:8a:a0:55:d0:0c:21:1c:87:48:e9:
+                    a7:50:3d:aa:68:9a:a8:c3:2f:6a:b7:2d:ac:f1:68:
+                    36:d7:76:92:79:17:65:b2:0e:44:1f:07:0c:ab:63:
+                    ce:da:28:c2:d0:e9:08:9e:03:c0:16:a1:82:f4:3c:
+                    56:f4:c7:04:23:5f:61:5f:14:8c:5f:67:94:bf:fe:
+                    41:44:0c:4d:90:9f:3d:0e:62:d6:cc:16:9e:b9:6a:
+                    d2:fd:d1:1d:5e:d6:e5:84:9d:f1
+                Exponent: 65537 (0x10001)
+        X509v3 extensions:
+            X509v3 Authority Key Identifier: 
+                06:EC:B6:65:44:34:56:D0:89:22:39:57:EB:40:B1:56:D1:B7:95:2F
+            X509v3 Basic Constraints: critical
+                CA:TRUE, pathlen:1
+            X509v3 Key Usage: critical
+                Certificate Sign, CRL Sign
+            X509v3 Subject Key Identifier: 
+                06:EC:B6:65:44:34:56:D0:89:22:39:57:EB:40:B1:56:D1:B7:95:2F
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        47:1c:6a:49:e4:14:4a:98:91:ce:84:1a:5e:d7:b8:91:cc:97:
+        31:d9:40:c8:cd:8d:ef:02:00:da:07:ea:0e:5c:9b:fe:70:13:
+        19:63:26:03:d3:04:ee:d1:50:ee:f8:3c:2e:09:c9:82:0a:e1:
+        00:08:0c:bc:d3:3e:9d:02:e6:c9:6a:4e:77:9a:ea:b3:b8:ab:
+        4a:37:0a:03:f2:b0:08:e8:8d:6b:10:75:70:a5:04:95:a2:77:
+        49:ab:4f:49:74:54:b8:15:90:30:87:8d:fa:3f:43:47:58:3e:
+        0b:51:30:a6:97:58:2b:9a:90:02:d3:7d:6b:9a:b8:9c:a7:7e:
+        bb:d0:d4:db:33:72:6f:25:68:9a:6b:2d:4d:0f:b2:c1:39:23:
+        64:33:b5:29:3a:f1:75:2e:e7:be:8d:1d:08:9a:d6:02:ad:24:
+        0b:ee:e6:7e:8f:8c:c3:94:0f:13:26:4d:94:72:32:6c:f5:20:
+        63:9a:ff:de:44:c8:28:3c:4d:0d:07:58:97:58:70:a0:4a:88:
+        9f:89:a6:ad:53:9f:52:3d:bb:21:c7:f1:a1:da:a7:49:0d:fc:
+        78:3e:e6:be:84:e3:f4:5a:4b:fc:59:65:cc:90:c5:d6:bc:8c:
+        db:5a:29:bb:78:79:f2:8c:5b:88:b1:ae:b8:f7:d4:80:c0:fc:
+        01:aa:e5:94:ee:9d:e2:fc:6e:db:5e:52:64:1e:57:9a:d2:65:
+        d7:e0:4d:15:fd:6d:fb:31:87:ad:86:e6:ac:61:f5:ac:9c:d8:
+        dd:e9:35:e7:33:6f:e1:e3:15:a2:99:ba:be:01:57:78:11:87:
+        83:17:e3:19:6d:2c:b8:e5:47:fe:fc:9b:d4:53:4b:57:95:4c:
+        7e:24:d1:5f:cb:0c:7f:84:e0:cb:4c:61:89:e8:1e:8b:d3:07:
+        d6:19:eb:06:87:68:d2:52:cf:6c:63:f2:2e:b5:c9:33:66:70:
+        32:c2:38:32:61:d6:95:7c:47:92:cb:6a:8c:c6:75:1f:69:0d:
+        c4:be:bf:9d:a4:ce
+[exit 0]
+
+$ openssl x509 -in zero.crt -noout -text
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number: 2 (0x2)
+        Signature Algorithm: sha256WithRSAEncryption
+        Issuer: CN=Lab root CA
+        Validity
+            Not Before: Dec 27 07:52:37 2026 GMT
+            Not After : Dec 24 07:52:37 2036 GMT
+        Subject: CN=Lab root CA
+        Subject Public Key Info:
+            Public Key Algorithm: rsaEncryption
+                Public-Key: (3072 bit)
+                Modulus:
+                    00:d1:22:f5:8a:2c:f8:a2:6c:65:1a:5c:94:6d:61:
+                    4d:ed:ea:3d:c3:c5:32:ce:d3:b1:03:43:99:c6:2f:
+                    bd:4d:b5:7d:92:59:60:5f:c8:7b:b7:fe:47:25:6b:
+                    b6:32:41:2c:84:99:ff:8a:0f:d6:0d:9f:81:fc:27:
+                    5a:e0:79:69:f1:c5:cc:0e:ed:54:ca:2f:b8:5a:2e:
+                    3e:a0:3f:b2:34:a3:45:54:02:81:08:19:1e:f8:b3:
+                    60:db:37:bc:d6:65:0c:af:3c:66:aa:1b:07:11:87:
+                    f0:1d:ca:75:f2:16:fd:2d:0e:6d:4c:90:1b:8e:ce:
+                    c3:4b:75:0a:7a:9c:ad:19:58:e8:ea:19:33:de:5d:
+                    5b:11:fb:a4:9d:e9:51:90:a8:74:1d:11:c3:81:e8:
+                    0b:84:3d:77:45:dc:34:f4:ce:3b:cd:0c:aa:78:c4:
+                    42:13:28:e9:81:cc:fd:4d:60:59:6b:e5:48:65:98:
+                    ae:58:80:6d:d2:f9:fe:16:8b:7c:bb:5a:32:55:ae:
+                    44:af:b9:17:cb:26:0c:1c:bb:09:ed:04:1f:af:38:
+                    22:3d:7b:72:8a:7f:be:89:18:00:24:c4:18:53:58:
+                    9b:cd:c5:71:09:0e:b8:68:b1:94:ac:d7:a0:55:62:
+                    e9:36:ed:85:a9:45:6c:e7:4a:bf:9c:da:6d:55:be:
+                    e4:c1:39:62:c2:45:7a:68:79:f6:82:6d:f1:d3:87:
+                    77:18:ef:90:5e:b6:e9:cc:ce:34:e2:98:60:2d:4d:
+                    93:77:d7:85:c9:8a:a0:55:d0:0c:21:1c:87:48:e9:
+                    a7:50:3d:aa:68:9a:a8:c3:2f:6a:b7:2d:ac:f1:68:
+                    36:d7:76:92:79:17:65:b2:0e:44:1f:07:0c:ab:63:
+                    ce:da:28:c2:d0:e9:08:9e:03:c0:16:a1:82:f4:3c:
+                    56:f4:c7:04:23:5f:61:5f:14:8c:5f:67:94:bf:fe:
+                    41:44:0c:4d:90:9f:3d:0e:62:d6:cc:16:9e:b9:6a:
+                    d2:fd:d1:1d:5e:d6:e5:84:9d:f1
+                Exponent: 65537 (0x10001)
+        X509v3 extensions:
+            X509v3 Authority Key Identifier: 
+                06:EC:B6:65:44:34:56:D0:89:22:39:57:EB:40:B1:56:D1:B7:95:2F
+            X509v3 Basic Constraints: critical
+                CA:TRUE, pathlen:0
+            X509v3 Key Usage: critical
+                Certificate Sign, CRL Sign
+            X509v3 Subject Key Identifier: 
+                06:EC:B6:65:44:34:56:D0:89:22:39:57:EB:40:B1:56:D1:B7:95:2F
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        25:10:7a:56:17:54:d5:e8:49:48:ab:94:06:a6:7f:04:a5:7a:
+        a0:53:c2:f2:9e:68:0c:2b:85:2b:c7:d1:7a:3d:43:17:d3:cf:
+        94:e2:7b:5f:b2:2a:09:7d:32:50:52:f5:75:76:fc:7a:79:f7:
+        2b:aa:3a:e9:ec:7c:34:ab:c9:2e:d1:4c:de:f7:d3:ec:1e:81:
+        19:ed:5e:cc:88:21:c0:7f:56:a0:85:dd:70:29:ff:aa:c9:02:
+        6d:43:75:46:60:ac:78:14:0b:95:c7:e8:18:3c:a8:eb:5c:5d:
+        32:5d:18:d5:ab:a0:31:70:60:d8:3d:07:48:57:43:28:37:d4:
+        b1:7c:20:bd:b8:fb:bd:90:39:6b:58:71:41:ec:09:fe:57:a5:
+        1e:90:c4:ff:d4:35:49:42:f4:73:8d:fe:67:b5:37:c4:dd:d1:
+        94:01:7c:7c:52:db:5c:39:26:80:f7:29:93:a5:fc:fe:ac:5b:
+        64:5c:8b:0c:e7:0f:b1:9c:c4:33:68:44:51:fc:52:4c:7c:5a:
+        b8:88:e4:63:e0:d6:7c:5c:20:4c:b6:fa:3a:4e:f7:51:db:79:
+        7b:d9:1c:0d:58:d7:02:73:a6:5e:a8:f3:3b:a4:19:e4:f2:91:
+        37:2d:97:47:27:b4:e2:06:02:7d:c0:68:cd:44:9f:cd:a9:8a:
+        01:b6:f4:cc:e9:38:bd:a4:2c:b1:bd:53:fa:f8:f7:91:e7:51:
+        7c:8d:61:38:2b:0d:4f:02:a5:1f:1f:38:73:0a:d5:e7:1b:e2:
+        f2:63:25:3c:04:79:4d:f9:40:96:1e:b4:02:9e:8f:68:b2:cc:
+        4a:c3:35:61:c2:38:3b:ba:04:7c:c5:d8:1a:3e:08:85:36:77:
+        99:e8:0f:48:9a:96:61:46:a6:8f:8f:fd:1e:e6:18:31:c7:63:
+        d9:76:57:98:cd:d9:22:e2:5b:b0:59:e2:65:c9:36:e2:16:80:
+        69:e8:0b:58:da:5e:ed:bf:43:fd:1b:b6:57:f0:45:06:bb:aa:
+        e3:ca:1d:81:7e:9b
+[exit 0]
+
+$ openssl x509 -in inter.crt -noout -text
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number: 10 (0xa)
+        Signature Algorithm: sha256WithRSAEncryption
+        Issuer: CN=Lab root CA
+        Validity
+            Not Before: Dec 27 07:52:37 2026 GMT
+            Not After : Dec 26 07:52:37 2031 GMT
+        Subject: CN=Lab Intermediate
+        Subject Public Key Info:
+            Public Key Algorithm: rsaEncryption
+                Public-Key: (3072 bit)
+                Modulus:
+                    00:b2:fc:d4:c8:8e:cc:d8:14:cb:bb:f3:fe:a3:2b:
+                    ad:a5:d6:cd:2c:06:e5:74:7d:e5:22:fe:45:67:b3:
+                    0b:2e:d0:d1:72:99:80:e0:53:c4:eb:2f:67:87:fa:
+                    18:3f:da:f8:d4:0a:5d:91:69:bc:31:2f:f2:20:cd:
+                    33:89:63:73:c8:3c:b3:2b:6d:f1:66:d8:66:74:0c:
+                    60:47:a3:04:e5:3e:8a:f1:f8:4a:c3:81:94:2d:59:
+                    f8:72:35:23:99:ca:13:ec:35:88:d1:69:23:fc:5d:
+                    4b:b0:2d:74:4f:98:7e:7d:96:d9:27:d7:65:10:94:
+                    5d:dd:cc:f1:67:8e:ed:55:18:b8:17:9f:34:50:56:
+                    e0:1f:e3:c1:36:e4:c8:a1:42:08:d1:10:16:33:cc:
+                    d6:64:92:5f:74:ef:dd:3b:d9:dd:13:20:c9:75:69:
+                    58:79:ee:ff:b2:ab:4f:ec:cb:91:1b:fd:d5:38:64:
+                    ee:52:e0:9c:ca:13:01:38:af:07:71:25:89:9b:7f:
+                    1c:51:01:ba:a4:4b:06:a2:15:ea:d2:68:55:94:40:
+                    dc:8e:d8:60:2c:b1:77:31:d8:4e:94:1f:e8:87:f4:
+                    b4:1b:73:73:aa:a3:12:45:45:63:68:a6:04:ad:e2:
+                    6f:68:65:ca:f6:cd:f0:bc:98:6b:bd:6a:1a:2d:36:
+                    da:88:74:99:1b:08:4e:75:4a:37:d4:2d:0a:f3:55:
+                    6a:ba:87:3d:9c:d3:c0:d6:5a:4d:a9:10:19:54:7f:
+                    2f:bc:77:fe:85:d1:8b:d3:80:8c:0d:88:5f:d0:46:
+                    1b:77:52:bd:7e:fe:07:ca:25:17:52:35:fe:1f:52:
+                    58:d9:53:30:c4:19:fb:10:59:1e:00:de:76:3e:47:
+                    23:63:9f:d1:67:b0:ee:60:59:4f:96:f0:7a:c5:5b:
+                    34:92:41:3a:45:5a:54:48:8f:6c:d6:c3:eb:41:5c:
+                    47:83:f4:99:67:f4:18:90:e9:0b:a6:34:9f:62:03:
+                    9f:f7:8d:f1:34:46:df:6d:f5:f3
+                Exponent: 65537 (0x10001)
+        X509v3 extensions:
+            X509v3 Basic Constraints: critical
+                CA:TRUE, pathlen:0
+            X509v3 Key Usage: critical
+                Certificate Sign, CRL Sign
+            X509v3 Subject Key Identifier: 
+                DF:85:2E:2D:4E:26:BB:41:21:E8:4E:7E:74:95:B7:60:D3:20:D0:B0
+            X509v3 Authority Key Identifier: 
+                06:EC:B6:65:44:34:56:D0:89:22:39:57:EB:40:B1:56:D1:B7:95:2F
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        ba:7c:4e:b8:3c:59:84:7c:bf:64:8a:c9:18:85:97:45:72:17:
+        89:bb:f4:33:2f:9d:2d:ff:9b:9d:a6:87:d0:07:d2:a4:f1:71:
+        c1:96:87:0d:a6:c3:30:2a:73:94:62:9a:c0:53:cb:30:2e:67:
+        31:9a:5e:55:69:cc:15:21:29:48:12:7a:8c:27:ca:23:7f:74:
+        df:06:5f:af:b6:6c:7a:6e:20:ff:e1:4f:5f:20:e5:8f:3c:24:
+        39:e7:33:cc:60:82:24:c9:ac:6a:76:bb:d1:a7:55:eb:e4:2e:
+        a4:49:ea:05:df:96:41:f6:7a:4a:30:27:db:21:eb:7a:f5:90:
+        b9:bd:26:f4:0b:4d:8e:45:b2:34:f2:42:69:bc:0a:a5:fd:35:
+        0a:9b:6b:1e:85:48:84:f8:5c:5d:4a:79:50:1a:be:ba:34:8e:
+        3a:81:e5:37:c8:ed:75:3b:63:9e:89:de:ce:34:9b:53:ab:39:
+        38:89:73:f6:44:68:67:54:3c:f8:a8:1f:0c:80:9c:f9:46:b9:
+        a7:fd:dc:d0:b2:29:59:97:9b:48:d8:9a:58:af:bb:97:b4:16:
+        94:e5:4d:9f:54:f2:6a:0f:3b:7f:1f:f7:53:d9:5f:08:81:42:
+        7a:97:47:50:65:d6:16:d8:cf:a7:8a:02:0c:b4:22:4f:75:a8:
+        85:5c:0a:2b:c5:fc:af:1a:d1:e6:98:60:8b:f5:4a:c0:b0:59:
+        dc:ec:1b:b0:07:f7:d8:24:e8:52:2a:b1:81:cd:7e:43:2e:14:
+        27:ba:5d:01:a9:f1:86:db:19:5b:6f:51:d2:14:c0:e8:97:31:
+        1f:52:82:56:0d:19:81:bb:b3:54:ff:d9:65:d3:e4:58:31:c9:
+        ae:3d:08:06:b2:12:ad:f6:14:ff:d3:f5:e7:ce:99:c2:3a:46:
+        91:82:8b:85:0a:59:68:21:ce:7a:fc:86:04:7b:87:f6:c6:82:
+        eb:bb:0a:73:5b:6d:8f:37:1c:10:e3:98:24:c1:70:a6:5b:98:
+        b7:dd:53:e4:a7:16
+[exit 0]
+
+$ openssl x509 -in server.crt -noout -text
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number: 4096 (0x1000)
+        Signature Algorithm: sha256WithRSAEncryption
+        Issuer: CN=Lab Intermediate
+        Validity
+            Not Before: Dec 27 07:52:37 2026 GMT
+            Not After : Dec 27 07:52:37 2027 GMT
+        Subject: CN=localhost
+        Subject Public Key Info:
+            Public Key Algorithm: rsaEncryption
+                Public-Key: (2048 bit)
+                Modulus:
+                    00:e3:b0:fa:7f:f9:fa:6c:41:e1:db:be:93:ba:36:
+                    43:3c:8e:04:34:20:1a:17:b9:9b:de:26:d4:80:cc:
+                    1f:77:30:2b:33:c5:9d:fd:ad:d2:8a:2b:63:f0:a0:
+                    d5:8e:31:bc:52:29:00:92:15:99:89:ff:60:88:d3:
+                    2c:69:53:92:28:9e:fd:78:4c:81:f7:a4:17:fc:a5:
+                    fe:46:5b:13:53:6e:00:98:95:a6:e8:7d:ab:92:11:
+                    62:3e:b7:15:1c:42:c5:47:7a:6c:8c:47:90:13:51:
+                    12:94:96:84:ea:5f:12:bd:63:15:28:84:2d:71:a0:
+                    03:1e:b5:35:dc:bb:52:fe:75:31:9d:6e:93:b1:79:
+                    f5:cc:e0:63:01:43:b0:f4:b4:3d:d1:96:06:bf:25:
+                    0a:6c:8c:50:0f:f3:5e:8b:8d:63:a3:f4:f7:f8:03:
+                    5e:40:9d:c2:55:a1:14:c3:3b:4d:3c:13:91:ca:72:
+                    9c:bc:16:29:6b:ed:b5:d2:1e:20:15:9d:bb:44:fa:
+                    92:2c:99:f1:67:4b:5d:33:7c:be:38:ca:25:4f:0d:
+                    f1:02:20:b3:01:fc:de:b0:9f:3c:14:58:e2:9d:cb:
+                    20:e7:17:57:b0:4d:04:bc:19:21:6b:da:87:59:9a:
+                    05:ba:f8:3b:2f:7e:83:9b:bc:73:bc:93:c9:c2:fc:
+                    a7:79
+                Exponent: 65537 (0x10001)
+        X509v3 extensions:
+            X509v3 Basic Constraints: critical
+                CA:FALSE
+            X509v3 Key Usage: critical
+                Digital Signature
+            X509v3 Extended Key Usage: 
+                TLS Web Server Authentication
+            X509v3 Subject Alternative Name: 
+                DNS:localhost, IP Address:127.0.0.1
+            X509v3 Subject Key Identifier: 
+                70:89:F7:6B:4B:8F:44:03:9E:D8:71:16:F9:EC:70:ED:49:94:6A:21
+            X509v3 Authority Key Identifier: 
+                DF:85:2E:2D:4E:26:BB:41:21:E8:4E:7E:74:95:B7:60:D3:20:D0:B0
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        45:ce:92:80:3f:5b:59:11:25:8f:11:08:01:5f:e8:1e:33:bc:
+        96:61:a5:b4:82:96:53:10:c2:da:e2:02:a6:2c:03:38:11:07:
+        ce:b5:1f:fb:8e:08:d4:46:9e:a3:64:af:a0:1a:95:8b:cf:ba:
+        95:ec:c7:7f:78:a5:8a:13:43:96:08:cd:90:e3:d9:4a:e4:9a:
+        2a:71:c1:5b:6f:1c:66:33:25:fb:2e:dc:80:b3:07:bf:6a:58:
+        7b:f2:8b:67:94:a5:7d:4b:10:75:3e:de:2b:16:8d:78:b7:ed:
+        ce:29:42:80:d3:56:79:9e:8c:fe:a7:53:df:06:fe:4c:11:5a:
+        89:23:92:75:7c:21:36:bd:15:fa:36:32:f8:b8:0f:2c:00:8b:
+        08:66:e6:b1:cd:e3:04:82:5d:75:94:1a:17:b2:7b:1e:da:9d:
+        1c:f2:53:79:8e:d6:4e:3b:7e:8d:3e:10:cf:77:dc:09:c6:67:
+        e6:68:8c:0d:22:ff:1f:a2:60:ec:34:3f:60:d2:cf:56:50:09:
+        6d:b4:47:d9:39:80:52:ae:d6:45:72:53:cb:6a:1b:24:50:d2:
+        0f:86:e3:6f:b1:8b:26:cd:b5:cd:55:b7:3f:8d:f9:74:da:fe:
+        b8:0d:c3:17:0e:ce:c6:1c:02:22:0b:de:76:eb:a9:ce:56:83:
+        bf:ec:3f:f4:21:e4:93:7c:47:fe:27:0a:c2:01:38:62:05:7b:
+        ec:96:c8:76:2a:9c:26:4b:db:62:69:4e:22:f5:cd:b4:65:d5:
+        1b:37:10:18:b3:6d:fb:55:0e:b7:72:79:44:a4:95:95:73:ac:
+        e3:5c:51:06:05:e3:10:ef:2e:b3:d9:3a:5a:90:34:8b:b3:11:
+        b7:11:e6:6b:d1:1a:6b:d3:b7:82:1b:56:7b:1f:49:37:36:0a:
+        11:5f:3d:0c:44:55:99:cb:67:36:c1:7a:67:cd:32:c5:ce:f5:
+        6b:15:57:15:90:e6:51:e0:50:21:d0:f4:86:f3:73:46:7a:93:
+        67:24:e8:ce:ea:56
+[exit 0]
+
+$ openssl verify -purpose sslserver -verify_hostname localhost -CAfile root.crt -untrusted inter.crt server.crt
+server.crt: OK
+[exit 0]
+Негативный тест — неполная цепочка
+
+$ openssl verify -CAfile root.crt server.crt
+CN=localhost
+error 20 at 0 depth lookup: unable to get local issuer certificate
+error server.crt: verification failed
+[exit 2]
+Негативный тест — вариант 2
+
+$ openssl verify -purpose sslserver -verify_hostname localhost -CAfile zero.crt -untrusted inter.crt server.crt
+CN=Lab root CA
+error 25 at 2 depth lookup: path length constraint exceeded
+error server.crt: verification failed
+[exit 2]
+Негативный тест — через 400 суток
+
+$ openssl verify -purpose sslserver -verify_hostname localhost -CAfile root.crt -untrusted inter.crt -attime 1832917958 server.crt
+CN=localhost
+error 10 at 0 depth lookup: certificate has expired
+error server.crt: verification failed
+[exit 2]
+
+$ openssl verify -purpose sslserver -verify_hostname localhost -CAfile root.crt -untrusted inter.crt revoked.crt
+revoked.crt: OK
+[exit 0]
+
+$ openssl ca -config ca.cnf -revoke revoked.crt
+Using configuration from ca.cnf
+Revoking Certificate 1001.
+Database updated
+[exit 0]
+
+$ openssl ca -config ca.cnf -gencrl -out inter.crl
+Using configuration from ca.cnf
+[exit 0]
+
+$ openssl crl -in inter.crl -noout -text
+Certificate Revocation List (CRL):
+        Version 2 (0x1)
+        Signature Algorithm: sha256WithRSAEncryption
+        Issuer: CN=Lab Intermediate
+        Last Update: Dec 27 07:52:38 2026 GMT
+        Next Update: Jan 26 07:52:38 2027 GMT
+        CRL extensions:
+            X509v3 CRL Number: 
+                1
+Revoked Certificates:
+    Serial Number: 1001
+        Revocation Date: Dec 27 07:52:38 2026 GMT
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        91:2d:90:65:7a:bb:c8:c5:2d:0d:22:77:b3:fa:c3:b8:0b:cc:
+        75:a0:65:04:7b:d2:9f:5e:c8:a7:89:a0:89:f6:c9:35:62:46:
+        65:3c:c6:65:b2:42:43:b6:1c:f5:e9:26:21:a2:36:68:1a:30:
+        ab:8a:08:13:37:63:6f:c0:bf:d7:01:ff:ac:9a:ae:b6:79:25:
+        7b:a5:21:8e:e5:51:4d:cf:8c:2c:dc:49:27:3b:0c:4a:bd:ec:
+        57:c6:0c:a8:b8:bc:7f:0d:f9:b5:59:03:a5:09:50:c1:ba:64:
+        03:b6:6d:40:82:a7:94:51:3b:c7:aa:4f:94:b9:44:79:17:f2:
+        b3:ff:06:16:45:1e:1d:81:e7:5c:b8:da:24:34:2d:52:15:d5:
+        66:96:33:46:ef:aa:26:11:34:8f:6a:7d:4f:18:a3:16:7f:79:
+        6a:26:0d:4d:9f:4e:b2:74:04:30:42:ac:ef:f1:8b:6d:cd:4d:
+        45:8b:a8:0d:90:c1:b1:02:3a:4d:1a:85:07:8e:53:ae:51:52:
+        6e:b5:13:17:65:8e:58:5d:c1:53:9d:32:74:26:ab:98:7a:41:
+        ad:27:42:f7:a3:d5:17:20:0f:66:e5:5e:6e:82:df:cd:1f:59:
+        e8:70:a4:0f:34:7d:a5:7a:b7:83:2c:87:85:b6:98:a1:9c:57:
+        c6:7d:5c:6f:e1:39:6a:e9:34:07:f1:ee:75:14:7e:1c:62:0e:
+        63:35:39:80:32:db:2c:cf:63:d1:da:97:8f:87:0c:ef:50:7e:
+        18:cf:c0:c1:cf:33:3d:74:46:e3:68:67:0b:87:53:ef:ad:8b:
+        44:dc:be:49:75:97:aa:16:6b:99:7b:e6:ce:af:d3:87:9e:44:
+        67:02:8b:8e:3a:30:51:de:a4:a6:e6:1f:ce:27:4d:51:b6:e5:
+        b0:c7:6a:e6:bc:30:53:60:96:2e:e5:36:e7:87:cd:41:ab:37:
+        5b:c5:44:d6:dc:aa:d9:6f:b1:15:ce:d5:0f:19:ed:1a:a5:b7:
+        c2:f1:07:19:ef:a3
+[exit 0]
+
+$ openssl verify -purpose sslserver -verify_hostname localhost -CAfile root.crt -untrusted inter.crt -crl_check -CRLfile inter.crl server.crt
+server.crt: OK
+[exit 0]
+Негативный тест — отзыв
+
+$ openssl verify -purpose sslserver -verify_hostname localhost -CAfile root.crt -untrusted inter.crt -crl_check -CRLfile inter.crl revoked.crt
+CN=localhost
+error 23 at 0 depth lookup: certificate revoked
+error revoked.crt: verification failed
+[exit 2]
+
+$ nginx -e stderr -p ./ -c lab4.conf -t
+nginx: the configuration file ./lab4.conf syntax is ok
+nginx: configuration file ./lab4.conf test is successful
+[exit 0]
+$ nginx -e stderr -p ./ -c lab4.conf
+
+$ curl -q -4 --noproxy "*" --max-time 6 -sS --resolve localhost:8443:127.0.0.1 --cacert root.crt -v https://localhost:8443/
+* Added localhost:8443:127.0.0.1 to DNS cache
+* Hostname localhost was found in DNS cache
+*   Trying 127.0.0.1:8443...
+* ALPN: curl offers h2,http/1.1
+} [5 bytes data]
+* TLSv1.3 (OUT), TLS handshake, Client hello (1):
+} [1564 bytes data]
+*  CAfile: root.crt
+*  CApath: /etc/ssl/certs
+{ [5 bytes data]
+* TLSv1.3 (IN), TLS handshake, Server hello (2):
+{ [88 bytes data]
+* TLSv1.3 (OUT), TLS change cipher, Change cipher spec (1):
+} [1 bytes data]
+* TLSv1.3 (OUT), TLS handshake, Client hello (1):
+} [512 bytes data]
+* TLSv1.3 (IN), TLS change cipher, Change cipher spec (1):
+{ [1 bytes data]
+* TLSv1.3 (IN), TLS handshake, Server hello (2):
+{ [155 bytes data]
+* TLSv1.3 (IN), TLS handshake, Encrypted Extensions (8):
+{ [25 bytes data]
+* TLSv1.3 (IN), TLS handshake, Certificate (11):
+{ [2026 bytes data]
+* TLSv1.3 (IN), TLS handshake, CERT verify (15):
+{ [264 bytes data]
+* TLSv1.3 (IN), TLS handshake, Finished (20):
+{ [52 bytes data]
+* TLSv1.3 (OUT), TLS handshake, Finished (20):
+} [52 bytes data]
+* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / secp256r1 / RSASSA-PSS
+* ALPN: server accepted http/1.1
+* Server certificate:
+*  subject: CN=localhost
+*  start date: Dec 27 07:52:37 2026 GMT
+*  expire date: Dec 27 07:52:37 2027 GMT
+*  subjectAltName: host "localhost" matched cert's "localhost"
+*  issuer: CN=Lab Intermediate
+*  SSL certificate verify ok.
+*   Certificate level 0: Public key type RSA (2048/112 Bits/secBits), signed using sha256WithRSAEncryption
+*   Certificate level 1: Public key type RSA (3072/128 Bits/secBits), signed using sha256WithRSAEncryption
+*   Certificate level 2: Public key type RSA (3072/128 Bits/secBits), signed using sha256WithRSAEncryption
+* Connected to localhost (127.0.0.1) port 8443
+* using HTTP/1.x
+} [5 bytes data]
+> GET / HTTP/1.1
+> Host: localhost:8443
+> User-Agent: curl/8.14.1
+> Accept: */*
+> 
+{ [5 bytes data]
+* TLSv1.3 (IN), TLS handshake, Newsession Ticket (4):
+{ [265 bytes data]
+* TLSv1.3 (IN), TLS handshake, Newsession Ticket (4):
+{ [265 bytes data]
+* Request completely sent off
+{ [5 bytes data]
+< HTTP/1.1 200 OK
+< Server: nginx/1.26.3
+< Date: Sun, 27 Dec 2026 07:52:38 GMT
+< Content-Type: text/plain
+< Content-Length: 8
+< Connection: keep-alive
+< 
+{ [8 bytes data]
+* Connection #0 to host localhost left intact
+tls13 ok
+[exit 0]
+Негативный тест — без корня
+
+$ curl -q -4 --noproxy "*" --max-time 6 -sS --resolve localhost:8443:127.0.0.1 https://localhost:8443/
+curl: (60) SSL certificate problem: unable to get local issuer certificate
+More details here: https://curl.se/docs/sslcerts.html
+
+curl failed to verify the legitimacy of the server and therefore could not
+establish a secure connection to it. To learn more about this situation and
+how to fix it, please visit the webpage mentioned above.
+[exit 60]
+Негативный тест — чужой корень
+
+$ curl -q -4 --noproxy "*" --max-time 6 -sS --resolve localhost:8443:127.0.0.1 --cacert other.crt https://localhost:8443/
+curl: (60) SSL certificate problem: unable to get local issuer certificate
+More details here: https://curl.se/docs/sslcerts.html
+
+curl failed to verify the legitimacy of the server and therefore could not
+establish a secure connection to it. To learn more about this situation and
+how to fix it, please visit the webpage mentioned above.
+[exit 60]
+Негативный тест — вне SAN
+
+$ curl -q -4 --noproxy "*" --max-time 6 -sS --resolve localhost:8443:127.0.0.1 --cacert root.crt https://127.0.0.2:8443/
+curl: (60) SSL: no alternative certificate subject name matches target ipv4 address '127.0.0.2'
+More details here: https://curl.se/docs/sslcerts.html
+
+curl failed to verify the legitimacy of the server and therefore could not
+establish a secure connection to it. To learn more about this situation and
+how to fix it, please visit the webpage mentioned above.
+[exit 60]
+Негативный тест — TLS 1.2
+
+$ (sleep 1) | openssl s_client -connect 127.0.0.1:8443 -servername localhost -tls1_2 -verify_return_error -CAfile root.crt
+Connecting to 127.0.0.1
+40F7A537E27F0000:error:0A00042E:SSL routines:ssl3_read_bytes:tlsv1 alert protocol version:../ssl/record/rec_layer_s3.c:918:SSL alert number 70
+CONNECTED(00000003)
+---
+no peer certificate available
+---
+No client certificate CA names sent
+---
+SSL handshake has read 7 bytes and written 209 bytes
+Verification: OK
+---
+New, (NONE), Cipher is (NONE)
+Protocol: TLSv1.2
+Secure Renegotiation IS NOT supported
+Compression: NONE
+Expansion: NONE
+No ALPN negotiated
+SSL-Session:
+    Protocol  : TLSv1.2
+    Cipher    : 0000
+    Session-ID: 
+    Session-ID-ctx: 
+    Master-Key: 
+    PSK identity: None
+    PSK identity hint: None
+    SRP username: None
+    Start Time: 1798357958
+    Timeout   : 7200 (sec)
+    Verify return code: 0 (ok)
+    Extended master secret: no
+---
+[exit 1]
+
+$ SSLKEYLOGFILE=keys.log curl -q -4 --noproxy "*" --max-time 6 -sS --resolve localhost:8443:127.0.0.1 --curves P-256 --connect-to localhost:8443:127.0.0.1:39729 --cacert root.crt https://localhost:8443/
+tls13 ok
+[exit 0]
+
+$ text2pcap -D -T 50000,8443 -4 127.0.0.1,127.0.0.1 stream.txt normal.pcapng
+Input from: stream.txt
+Output to: normal.pcapng
+Output format: pcapng
+Generate dummy Ethernet header: Protocol: 0x800
+Generate dummy IP header: Protocol: 6
+Generate dummy TCP header: Source port: 50000. Dest port: 8443
+
+-------------------------
+Read 8 potential packets, wrote 8 packets (5140 bytes including overhead).
+[exit 0]
+Метки SSLKEYLOGFILE ['CLIENT_HANDSHAKE_TRAFFIC_SECRET', 'CLIENT_TRAFFIC_SECRET_0', 'EXPORTER_SECRET', 'SERVER_HANDSHAKE_TRAFFIC_SECRET', 'SERVER_TRAFFIC_SECRET_0']
+
+$ tshark -n -r normal.pcapng -d tcp.port==8443,tls -Y tls -T fields -E header=y -e frame.number -e tcp.srcport -e tls.record.content_type -e tls.handshake.type -e tls.record.opaque_type
+frame.number	tcp.srcport	tls.record.content_type	tls.handshake.type	tls.record.opaque_type
+1	50000	22	1	
+2	8443	22,20	2	23,23,23,23
+3	50000	20		23
+4	50000			23
+5	8443			23
+6	8443			23
+7	8443			23
+8	50000			23
+[exit 0]
+
+$ tshark -n -r normal.pcapng -d tcp.port==8443,tls -o tls.keylog_file:keys.log -Y tls -T fields -E header=y -e frame.number -e tcp.srcport -e tls.record.content_type -e tls.handshake.type -e tls.alert_message.desc -e http.response.code
+frame.number	tcp.srcport	tls.record.content_type	tls.handshake.type	tls.alert_message.desc	http.response.code
+1	50000	22	1		
+2	8443	22,20,22,22,22,22	2,8,11,15,20		
+3	50000	20,22	20		
+4	50000	23			
+5	8443	22	4		
+6	8443	22	4		
+7	8443	23			200
+8	50000	21		0
+[exit 0]
+
+$ tshark -n -r normal.pcapng -d tcp.port==8443,tls -o tls.keylog_file:keys.log -Y "tls.handshake.type == 2" -T fields -e tls.handshake.ciphersuite -e tls.handshake.extensions_key_share_group
+0x1302	23
+[exit 0]
+
+$ tshark -n -r normal.pcapng -d tcp.port==8443,tls -o tls.keylog_file:keys.log -Y "tls.handshake.type == 1" -T fields -e tls.handshake.extensions_server_name
+localhost
+[exit 0]
+
+$ tshark -n -r normal.pcapng -d tcp.port==8443,tls -o tls.keylog_file:keys.log -Y "tls.handshake.type == 11" -T fields -e x509ce.dNSName -e x509ce.iPAddress
+localhost
+[exit 0]
+
+$ tshark -n -r normal.pcapng -d tcp.port==8443,tls -o tls.keylog_file:keys.log -Y "tls.handshake.type == 15" -T fields -e tls.handshake.sig_hash_alg
+0x0804
+[exit 0]
+
+$ tshark -n -r normal.pcapng -d tcp.port==8443,tls -o tls.keylog_file:keys.log -Y http.response -T fields -e http.response.code
+200
+[exit 0]
+Негативный тест — ограничение корня в HTTPS
+
+$ SSLKEYLOGFILE=keys.log curl -q -4 --noproxy "*" --max-time 6 -sS --resolve localhost:8443:127.0.0.1 --curves P-256 --connect-to localhost:8443:127.0.0.1:57975 --cacert zero.crt https://localhost:8443/
+TCP RST при завершении потока
+curl: (60) SSL certificate problem: path length constraint exceeded
+More details here: https://curl.se/docs/sslcerts.html
+
+curl failed to verify the legitimacy of the server and therefore could not
+establish a secure connection to it. To learn more about this situation and
+how to fix it, please visit the webpage mentioned above.
+[exit 60]
+
+$ text2pcap -D -T 50000,8443 -4 127.0.0.1,127.0.0.1 stream.txt zero.pcapng
+Input from: stream.txt
+Output to: zero.pcapng
+Output format: pcapng
+Generate dummy Ethernet header: Protocol: 0x800
+Generate dummy IP header: Protocol: 6
+Generate dummy TCP header: Source port: 50000. Dest port: 8443
+
+-------------------------
+Read 3 potential packets, wrote 3 packets (3692 bytes including overhead).
+[exit 0]
+Метки SSLKEYLOGFILE ['SERVER_HANDSHAKE_TRAFFIC_SECRET']
+
+$ tshark -n -r zero.pcapng -d tcp.port==8443,tls -Y tls -T fields -E header=y -e frame.number -e tcp.srcport -e tls.record.content_type -e tls.handshake.type -e tls.record.opaque_type
+frame.number	tcp.srcport	tls.record.content_type	tls.handshake.type	tls.record.opaque_type
+1	50000	22	1	
+2	8443	22,20	2	23,23,23,23
+3	50000	21
+[exit 0]
+
+$ tshark -n -r zero.pcapng -d tcp.port==8443,tls -o tls.keylog_file:keys.log -Y tls -T fields -E header=y -e frame.number -e tcp.srcport -e tls.record.content_type -e tls.handshake.type -e tls.alert_message.desc -e http.response.code
+frame.number	tcp.srcport	tls.record.content_type	tls.handshake.type	tls.alert_message.desc	http.response.code
+1	50000	22	1		
+2	8443	22,20,22,22,22,22	2,8,11,15,20		
+3	50000	21		48
+[exit 0]
+
+$ tshark -n -r zero.pcapng -d tcp.port==8443,tls -o tls.keylog_file:keys.log -Y "tls.handshake.type == 2" -T fields -e tls.handshake.ciphersuite -e tls.handshake.extensions_key_share_group
+0x1302	23
+[exit 0]
+
+$ tshark -n -r zero.pcapng -d tcp.port==8443,tls -o tls.keylog_file:keys.log -Y "tls.handshake.type == 1" -T fields -e tls.handshake.extensions_server_name
+localhost
+[exit 0]
+
+$ tshark -n -r zero.pcapng -d tcp.port==8443,tls -o tls.keylog_file:keys.log -Y "tls.handshake.type == 11" -T fields -e x509ce.dNSName -e x509ce.iPAddress
+localhost
+[exit 0]
+
+$ tshark -n -r zero.pcapng -d tcp.port==8443,tls -o tls.keylog_file:keys.log -Y "tls.handshake.type == 15" -T fields -e tls.handshake.sig_hash_alg
+0x0804
+[exit 0]
+PASS

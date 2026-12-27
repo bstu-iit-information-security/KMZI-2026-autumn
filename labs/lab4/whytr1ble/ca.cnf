@@ -1,0 +1,29 @@
+[ca]
+default_ca = issuer
+[issuer]
+database = index.txt
+new_certs_dir = .
+serial = serial
+crlnumber = crlnumber
+certificate = inter.crt
+private_key = inter.key
+default_md = sha256
+default_days = 365
+default_crl_days = 30
+unique_subject = no
+copy_extensions = none
+policy = names
+[names]
+commonName = supplied
+[inter]
+basicConstraints = critical,CA:TRUE,pathlen:0
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
+[leaf]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:localhost,IP:127.0.0.1
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
