@@ -10,6 +10,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using Byte = std::uint8_t;
@@ -96,7 +97,7 @@ Byte belt_h(Byte x) {
             const Byte feedback = Byte(((t >> 6) ^ (t >> 5) ^ (t >> 1) ^ t) & 1u);
             t = Byte((feedback << 7) | (t >> 1));
         }
-        answer ^= Byte(t & equal_mask(x, Byte(index)));
+        answer = GF256::add(answer, Byte(t & equal_mask(x, Byte(index))));
     }
     return answer;
 }
@@ -110,9 +111,28 @@ void write32(Byte* p, std::uint32_t x) {
     for (unsigned i = 0; i < 4; ++i) { p[i] = Byte(x); x >>= 8; }
 }
 
+// СТБ 34.101.31-2020, 8.1.2. Размер ключа известен при компиляции.
+template <std::size_t N>
+Key expand_key(const std::array<Byte, N>& input) {
+    static_assert(N == 16 || N == 24 || N == 32);
+    Key result{};
+    std::copy(input.begin(), input.end(), result.begin());
+    if constexpr (N == 16) {
+        std::copy(input.begin(), input.end(), result.begin() + 16);
+    } else if constexpr (N == 24) {
+        for (unsigned i = 0; i < 8; ++i) {
+            const unsigned j = (i / 4) * 12 + i % 4;
+            result[24 + i] = GF256::add(GF256::add(input[j], input[j + 4]), input[j + 8]);
+        }
+    }
+    return result;
+}
+
 struct Belt {
     std::array<std::uint32_t, 8> key{};
-    explicit Belt(const Key& bytes) {
+    template <std::size_t N>
+    explicit Belt(const std::array<Byte, N>& input) {
+        const auto bytes = expand_key(input);
         for (unsigned i = 0; i < 8; ++i) key[i] = read32(bytes.data() + 4 * i);
     }
     static std::uint32_t g(std::uint32_t x, int rotation) {
@@ -266,6 +286,17 @@ void expect(bool condition, const char* message) {
 
 void selftest() {
     const GF256 gf(0x14d);
+    // Независимая проверка: сначала полное произведение, затем деление столбиком.
+    for (unsigned a = 0; a < 256; ++a) {
+        for (unsigned b = 0; b < 256; ++b) {
+            unsigned product = 0;
+            for (unsigned i = 0; i < 8; ++i)
+                if ((b >> i) & 1u) product ^= a << i;
+            for (int i = 14; i >= 8; --i)
+                if ((product >> i) & 1u) product ^= 0x14du << (i - 8);
+            expect(gf.multiply(Byte(a), Byte(b)) == product, "GF reduction");
+        }
+    }
     expect(gf.inverse(0) == 0, "inverse(0)");
     for (unsigned a = 1; a < 256; ++a)
         expect(gf.multiply(Byte(a), gf.inverse(Byte(a))) == 1, "GF inverse");
@@ -283,6 +314,15 @@ void selftest() {
     const auto plain = fixed_hex<16>("B194BAC80A08F53B366D008E584A5DE4");
     const auto expected = fixed_hex<16>("69CCA1C93557C9E3D66BC3E0FA88FA6E");
     expect(Belt(key).encrypt(plain) == expected, "official BelT block vector");
+    expect(expand_key(fixed_hex<16>("E9DEE72C8F0C0FA62DDB49F46F739647")) ==
+           fixed_hex<32>("E9DEE72C8F0C0FA62DDB49F46F739647E9DEE72C8F0C0FA62DDB49F46F739647"),
+           "A.27 key expansion 128");
+    expect(expand_key(fixed_hex<24>("E9DEE72C8F0C0FA62DDB49F46F73964706075316ED247A37")) ==
+           fixed_hex<32>("E9DEE72C8F0C0FA62DDB49F46F73964706075316ED247A374B09A17E8450BF66"),
+           "A.27 key expansion 192");
+    expect(Belt(fixed_hex<32>("92BD9B1CE5D141015445FBC95E4D0EF2682080AA227D642F2687F93490405511"))
+           .encrypt(fixed_hex<16>("0DC5300600CAB840B38448E5E993F421")) ==
+           fixed_hex<16>("E12BDC1AE28257EC703FCCF095EE8DF1"), "A.4 reverse direction");
     const auto h = fixed_hex<16>("66e94bd4ef8a2c3b884cfa59ca342b2e");
     const auto x = fixed_hex<16>("0388dace60b6a392f328c2b971b2fe78");
     expect(gf128_multiply(x, h) == fixed_hex<16>("5e2ec746917062882c85b0685353deb7"),
@@ -293,18 +333,43 @@ void selftest() {
     const auto aad = from_hex("10111213141516");
     const auto message = from_hex("202122232425262728292a2b2c2d2e2f30313233343536");
     auto packet = seal(belt, nonce, aad, message);
+    // Локальный вектор БелТ-GCM, сверенный независимым расчётом.
+    expect(packet.ciphertext == from_hex("b6723267904020a119364cd986717fd2592ae1d0ca7a30") &&
+           packet.tag == fixed_hex<16>("44dc9fdeca7214c624f6d7a849716af3"), "GCM vector");
+    auto counter = fixed_hex<16>("000102030405060708090a0b00ffffff");
+    increment32(counter);
+    expect(counter == fixed_hex<16>("000102030405060708090a0b01000000"), "inc32 carry");
     std::vector<Byte> recovered;
     expect(open(belt, nonce, aad, packet.ciphertext, packet.tag, recovered), "GCM open");
     expect(recovered == message, "GCM round trip");
-    auto bad_tag = packet.tag;
-    bad_tag[0] ^= 1;
-    expect(!open(belt, nonce, aad, packet.ciphertext, bad_tag, recovered), "tag tamper");
-    expect(recovered == message, "invalid tag changed plaintext output");
+    const std::vector<Byte> marker{0xa5};
+    recovered = marker;
+    const auto reject = [&](const Nonce& iv, const auto& ad, const auto& ct, const Block& tag) {
+        expect(!open(belt, iv, ad, ct, tag, recovered), "tampered packet accepted");
+        expect(recovered == marker, "rejected packet changed output");
+    };
+    for (unsigned bit = 0; bit < 128; ++bit) {
+        auto bad_tag = packet.tag;
+        bad_tag[bit / 8] ^= Byte(1u << (bit % 8));
+        expect(!equal_tag(bad_tag, packet.tag), "tag bit ignored");
+        if (bit == 0 || bit == 64 || bit == 127)
+            reject(nonce, aad, packet.ciphertext, bad_tag);
+    }
+    auto bad_aad = aad;
+    bad_aad.front() ^= 1;
+    reject(nonce, bad_aad, packet.ciphertext, packet.tag);
+    auto bad_ct = packet.ciphertext;
+    bad_ct.back() ^= 1;
+    reject(nonce, aad, bad_ct, packet.tag);
+    auto bad_nonce = nonce;
+    bad_nonce.front() ^= 1;
+    reject(bad_nonce, aad, packet.ciphertext, packet.tag);
     Block wrong_a{}, wrong_b{};
     wrong_a[0] = wrong_a[1] = 1;
     expect(!equal_tag(wrong_a, wrong_b), "two tag differences cancelled");
-    const auto empty = seal(belt, nonce, {}, {});
-    expect(empty.tag == belt.encrypt(counter0(nonce)), "empty GCM tag");
+    const Nonce empty_nonce{};
+    const auto empty = seal(belt, empty_nonce, {}, {});
+    expect(empty.tag == belt.encrypt(counter0(empty_nonce)), "empty GCM tag");
     std::cout << "ciphertext="; print_hex(packet.ciphertext.data(), packet.ciphertext.size());
     std::cout << "tag="; print_hex(packet.tag.data(), packet.tag.size());
     std::cout << "All checks passed\n";
