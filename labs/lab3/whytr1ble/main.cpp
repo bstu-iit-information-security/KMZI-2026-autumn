@@ -70,7 +70,7 @@ void test_curve() {
     expect(zero(add(g, ng).z) && zero(twice(o).z), "Противоположные точки");
     expect(same(affine(add(o, g)), affine(g)) && same(affine(add(g, o)), affine(g)), "Нейтральный элемент");
     expect(same(affine(add(g, g)), affine(twice(g))), "Удвоение");
-    // Масштаб Якоби λ = 2.
+
     const Point scaled{field.mul(g.x, field.encode(UInt{4})),
                        field.mul(g.y, field.encode(UInt{8})), field.encode(UInt{2})};
     expect(same(affine(scaled), affine(g)) &&
@@ -90,7 +90,7 @@ void test_curve() {
 }
 
 void test_ecdh() {
-    // Собственный вектор. Ожидаемые координаты 6G получены аффинно.
+
     const Affine six{hex("0f9314a9e18f221d1be78295d3c0ad86bb3171fcfad16c61a98d9695c2fd7196"),
                      hex("0b0f2ecbd104f72c9613a3448eb5d851d530a0f87d90a9505772551d6e8db461")};
     const UInt a = hex("2"), b = hex("3");
@@ -115,14 +115,14 @@ void check_signature(const Affine& pub, const UInt& e, Signature sig) {
     number("s", sig.s);
     expect(verify(pub, e, sig), "Подпись отклонена");
     std::puts("verify=ACCEPT");
-    sig.s[0] ^= 0x01u; // Меняется только младший байт s.
+    sig.s[0] ^= 0x01u;
     number("s_changed", sig.s);
     expect(!verify(pub, e, sig), "Искажённая подпись принята");
     std::puts("verify_changed=REJECT");
 }
 
 void test_gost() {
-    // Опубликованные контрольные числа RFC 7091, раздел 7.
+
     const UInt d = hex("7A929ADE789BB9BE10ED359DD39A72C11B60961F49397EEE1D19CE9891EC3B28");
     const UInt e = hex("2DFBC1B372D89A1188C09C52E0EEC61FCE52032AB1022E8E67ECE6672B043EE5");
     const UInt k = hex("77105C9B20BCD3122823C8CF6FCC7B956DE33814E95B7FE64FED924594DCEAB3");
@@ -146,8 +146,8 @@ void test_gost() {
     }
     expect(!verify(affine(generator()), UInt{1}, {UInt{1}, UInt{1}}), "C' = O");
 
-    // RFC 9215, D.1.1. Только 132 подписанных байта как непрозрачное сообщение.
-    // Эталон подписи взят из RFC, хэш рассчитан локально для повторной проверки.
+
+
     const Digest h = hash_message(
         "30818102010030123110300E060355040313074578616D706C653066301F0608"
         "2A85030701010101301306072A85030202230006082A85030701010202034300"
@@ -172,7 +172,7 @@ void demonstrate(Text msg, const Digest& h) {
 
 void test_messages() {
     struct Vector { Text message, digest; };
-    // Пустой поток и два примера RFC 6986, раздел 10, в порядке байтов потока.
+
     constexpr Vector vectors[] = {
         {"", "3f539a213e97c802cc229d474c6aa32a825a360b2a933a949fd925208d9ce1bb"},
         {"3031323334353637383930313233343536373839303132333435363738393031"
@@ -188,7 +188,7 @@ void test_messages() {
         demonstrate(test.message, h);
     }
 }
-} // namespace
+}
 
 int main(int argc, char** argv) {
     try {

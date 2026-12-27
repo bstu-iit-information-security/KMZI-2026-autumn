@@ -6,8 +6,8 @@ namespace {
 using Byte = std::uint8_t;
 using Block = std::array<Byte, 64>;
 
-// Порядок внутри блока совпадает с печатным представлением в RFC 6986.
-// Таблица замены, строки матрицы и константы раундов — разделы 6.2, 6.4, 6.5.
+
+
 constexpr Byte pi[256] = {
     252, 238, 221,  17, 207, 110,  49,  22, 251, 196, 250, 218,  35, 197,   4,  77,
     233, 119, 240, 219, 147,  46, 153, 186,  23,  54, 241, 187,  20, 205,  95, 193,
@@ -46,7 +46,7 @@ constexpr std::uint64_t matrix[64] = {
     0x07e095624504536cULL, 0x8d70c431ac02a736ULL, 0xc83862965601dd1bULL, 0x641c314b2b8ee083ULL,
 };
 
-// Константы набраны строчными hex-цифрами и декодируются при компиляции.
+
 constexpr Byte digit(char ch) {
     return static_cast<Byte>(ch <= '9' ? ch - '0' : ch - 'a' + 10);
 }
@@ -91,7 +91,7 @@ Block xor_blocks(Block x, const Block& y) {
     return x;
 }
 
-// Сложение по модулю 2^512. Младший байт имеет индекс 63.
+
 void add512(Block& x, const Block& y) {
     unsigned carry = 0;
     for (std::size_t i = x.size(); i-- > 0;) {
@@ -106,9 +106,9 @@ Block lps(const Block& x) {
     for (std::size_t col = 0; col < 8; ++col) {
         std::uint64_t word = 0;
         for (std::size_t row = 0; row < 8; ++row) {
-            // S и P: подстановка и чтение по столбцам матрицы 8×8.
+
             const Byte b = pi[x[8 * row + col]];
-            // L: каждый единичный бит добавляет строку матрицы по XOR.
+
             for (unsigned j = 0; j < 8; ++j) {
                 const std::uint64_t bit = (b >> (7 - j)) & 1u;
                 word ^= matrix[8 * row + j] & (std::uint64_t{0} - bit);
@@ -120,7 +120,7 @@ Block lps(const Block& x) {
     return out;
 }
 
-// g_N(h,m) из раздела 8. key — внутреннее значение функции сжатия.
+
 void compress(Block& h, const Block& n, const Block& m) {
     Block key = lps(xor_blocks(h, n));
     Block state = m;
@@ -131,13 +131,13 @@ void compress(Block& h, const Block& n, const Block& m) {
     h = xor_blocks(xor_blocks(h, m), xor_blocks(state, key));
 }
 
-} // namespace
+}
 
 std::array<Byte, 32> streebog256(const Byte* data, std::size_t size) {
     Block h{}, n{}, sigma{};
     h.fill(1);
-    // В n учитывается число битов исходного сообщения, а в sigma — блок
-    // вместе с дополнением. Даже целое число блоков требует финального 01.
+
+
     auto absorb = [&](std::size_t count) {
         Block block{}, bits{};
         for (std::size_t i = 0; i < count; ++i)
@@ -160,11 +160,11 @@ std::array<Byte, 32> streebog256(const Byte* data, std::size_t size) {
     compress(h, Block{}, n);
     compress(h, Block{}, sigma);
 
-    // MSB_256 в порядке байтов потока, от младшего байта к старшему.
+
     std::array<Byte, 32> digest{};
     for (std::size_t i = 0; i < digest.size(); ++i)
         digest[i] = h[digest.size() - 1 - i];
     return digest;
 }
 
-} // namespace lab
+}

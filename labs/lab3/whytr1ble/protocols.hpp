@@ -14,8 +14,8 @@ Signature sign(const Secret& key, const UInt& e);
 bool verify(const Affine& pub, const UInt& e, const Signature& sig);
 
 namespace detail {
-// Один шаг для sign и контрольного примера RFC с опубликованным k.
-// Входы d, e, k уже проверены. Вызывать с новым k для каждой попытки.
+
+
 Signature candidate(const UInt& d, const UInt& e, const UInt& k);
 }
-} // namespace lab
+}

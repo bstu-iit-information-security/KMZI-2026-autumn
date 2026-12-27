@@ -7,7 +7,7 @@
 namespace lab {
 using Word = std::uint32_t;
 using Wide = std::uint64_t;
-using UInt = std::array<Word, 8>;  // Младшее слово идёт первым.
+using UInt = std::array<Word, 8>;
 
 Word nibble(char ch);
 UInt hex(std::string_view text);
@@ -17,8 +17,8 @@ Word equal(const UInt& a, const UInt& b);
 Word less(const UInt& a, const UInt& b);
 UInt choose(const UInt& a, const UInt& b, Word take_b);
 
-// Применяется только для двух простых модулей данной кривой, 2^255 < n < 2^256.
-// Внутренние значения поля хранятся как xR mod n, R = 2^256.
+
+
 class Modulus {
 public:
     const UInt n;
@@ -29,7 +29,7 @@ public:
     UInt add(const UInt& a, const UInt& b) const;
     UInt sub(const UInt& a, const UInt& b) const;
     UInt mul(const UInt& a, const UInt& b) const;
-    UInt inverse(const UInt& a) const;  // Для ненулевого элемента.
+    UInt inverse(const UInt& a) const;
 private:
     Word factor_;
     UInt rr_;
@@ -38,8 +38,8 @@ private:
 
 extern const Modulus field, order;
 
-struct Point { UInt x, y, z; };                 // Якоби, в представлении Монтгомери
-struct Affine { UInt x, y; Word infinity = 0; }; // обычные целые
+struct Point { UInt x, y, z; };
+struct Affine { UInt x, y; Word infinity = 0; };
 struct Step { Point twice, sum; };
 Point generator();
 Point infinity();
@@ -48,7 +48,7 @@ Affine affine(const Point& p);
 Point twice(const Point& p);
 Point add(const Point& p, const Point& q);
 Step twice_and_sum(const Point& p, const Point& q);
-Point multiply(const UInt& scalar, const Point& p); // Только открытые скаляры.
+Point multiply(const UInt& scalar, const Point& p);
 bool valid_public(const Affine& p);
 bool nonsingular();
-} // namespace lab
+}

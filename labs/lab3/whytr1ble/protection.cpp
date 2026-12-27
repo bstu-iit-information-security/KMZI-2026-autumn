@@ -29,7 +29,7 @@ void random_bytes(void* dest, std::size_t left) {
 using Blind = std::array<Word, 4>;
 using Extended = std::array<Word, 12>;
 
-// Сумма вычисляется целиком, без приведения по q и без потери старших битов.
+
 void blind(Extended& out, const UInt& d, const Blind& rho) {
     for (unsigned j = 0; j < 8; ++j) out[j] = d[j];
     for (unsigned i = 0; i < 4; ++i) {
@@ -56,14 +56,14 @@ void cswap(Point& a, Point& b, Word flag) {
     exchange(a.y, b.y);
     exchange(a.z, b.z);
 }
-} // namespace
+}
 
 Word scalar_ok(const UInt& x) {
     return (zero(x) ^ 1u) & less(x, order.n);
 }
 
 Secret::Secret() {
-    // Выбор первого допустимого значения из 128 независимых кандидатов.
+
     Scratch<std::array<Word, 128 * 8>> pool;
     random_bytes(pool.data.data(), pool.data.size() * sizeof(Word));
     Scratch<UInt> candidate;
@@ -81,7 +81,7 @@ Secret::~Secret() { clear(value_); }
 Point secure_multiply(const UInt& d, const Point& p) {
     Scratch<Blind> rho;
     random_bytes(rho.data.data(), rho.data.size() * sizeof(Word));
-    rho.data[3] |= 0x80000000u;  // 127 независимых битов, множитель точно ненулевой.
+    rho.data[3] |= 0x80000000u;
     Scratch<Extended> scalar;
     blind(scalar.data, d, rho.data);
     Point r0 = infinity(), r1 = p;
@@ -96,4 +96,4 @@ Point secure_multiply(const UInt& d, const Point& p) {
     clear(r1);
     return r0;
 }
-} // namespace lab
+}

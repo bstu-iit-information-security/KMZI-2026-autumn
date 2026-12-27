@@ -41,7 +41,7 @@ UInt choose(const UInt& a, const UInt& b, Word take_b) {
     return out;
 }
 
-// Старший бит разности в 64-битном слове равен заёму из следующего слова.
+
 static Word subtract(const UInt& a, const UInt& b, UInt& out) {
     Word borrow = 0;
     for (unsigned i = 0; i < 8; ++i) {
@@ -58,14 +58,14 @@ Word less(const UInt& a, const UInt& b) {
 }
 
 Modulus::Modulus(UInt modulus) : n(modulus), factor_(1), rr_{1} {
-    // Пять уточнений Ньютона дают n[0]^(-1) по модулю 2^32.
+
     for (unsigned i = 0; i < 5; ++i) factor_ *= 2u - n[0] * factor_;
     factor_ = 0u - factor_;
     for (unsigned i = 0; i < 512; ++i) rr_ = add(rr_, rr_);
 }
 
 UInt Modulus::finish(const UInt& low, Word high) const {
-    // Вход меньше 2n. Достаточно одного пробного вычитания.
+
     UInt diff{};
     Word borrow = subtract(low, n, diff);
     return choose(low, diff, high | (borrow ^ 1u));
@@ -107,7 +107,7 @@ UInt Modulus::mul(const UInt& a, const UInt& b) const {
         }
         t[i + 8] = Word(carry);
     }
-    // REDC. На шаге i добавляем такое кратное n, что слово t[i] обнуляется.
+
     for (unsigned i = 0; i < 8; ++i) {
         const Word m = t[i] * factor_;
         Wide carry = 0;
@@ -140,7 +140,7 @@ UInt Modulus::inverse(const UInt& a) const {
     return result;
 }
 
-// ГОСТ Р 34.10-2012, контрольный пример, RFC 7091, раздел 7.1.
+
 const Modulus field(hex("8000000000000000000000000000000000000000000000000000000000000431"));
 const Modulus order(hex("8000000000000000000000000000000150FE8A1892976154C59CFC193ACCF5B3"));
 static const UInt one = field.encode(UInt{1});
@@ -197,7 +197,7 @@ Step twice_and_sum(const Point& p, const Point& q) {
     const UInt x = field.sub(field.sub(sq(r), h3), twice_field(v));
     const UInt y = field.sub(field.mul(r, field.sub(v, x)), field.mul(s1, h3));
     const UInt z = field.mul(h, field.mul(p.z, q.z));
-    // H = 0: у равных точек R = 0, у противоположных R != 0.
+
     Point sum = select_point({x, y, z}, select_point(infinity(), dbl, zero(r)), zero(h));
     sum = select_point(sum, q, zero(p.z));
     sum = select_point(sum, p, zero(q.z));
@@ -226,4 +226,4 @@ bool nonsingular() {
     const UInt a3 = field.mul(a, sq(a));
     return !zero(field.add(twice_field(twice_field(a3)), field.mul(field.encode(UInt{27}), sq(b))));
 }
-} // namespace lab
+}

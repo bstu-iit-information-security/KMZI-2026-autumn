@@ -19,7 +19,7 @@ UInt normalize(const UInt& alpha) {
 }
 
 UInt representative(const Digest& digest) {
-    // Байты потока Стрибог-256 интерпретируются от младшего к старшему.
+
     UInt alpha{};
     for (unsigned i = 0; i < digest.size(); ++i)
         alpha[i / 4] |= Word(digest[i]) << (8 * (i % 4));
@@ -38,7 +38,7 @@ Signature sign(const Secret& key, const UInt& e) {
     if (!scalar_ok(e)) throw std::invalid_argument("Ожидается 0 < e < q");
     Signature out{};
     Word found = 0;
-    // Резервная попытка выполняется всегда. Нулевые r и s запрещены.
+
     for (unsigned i = 0; i < 2; ++i) {
         Secret nonce;
         const Signature sig = detail::candidate(key.value(), e, nonce.value());
@@ -61,4 +61,4 @@ bool verify(const Affine& pub, const UInt& e, const Signature& sig) {
     const Point c = add(multiply(z1, generator()), multiply(z2, project(pub)));
     return !zero(c.z) && equal(order.reduce(affine(c).x), sig.r);
 }
-} // namespace lab
+}
