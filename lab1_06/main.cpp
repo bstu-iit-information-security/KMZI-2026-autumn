@@ -1,6 +1,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <iomanip>
 #include <iostream>
 #include <utility>
@@ -62,7 +63,7 @@ namespace gf256
         return box;
     }
 
-} // namespace gf256
+} 
 
 namespace belt
 {
@@ -83,15 +84,15 @@ namespace belt
         0xBE, 0x32, 0x97, 0x13, 0x43, 0xFC, 0x9A, 0x48, 0xA0, 0x2A, 0x88, 0x5F, 0x19, 0x4B, 0x09, 0xA1,
         0x7E, 0xCD, 0xA4, 0xD0, 0x15, 0x44, 0xAF, 0x8C, 0xA5, 0x84, 0x50, 0xBF, 0x66, 0xD2, 0xE8, 0x8A,
         0xA2, 0xD7, 0x46, 0x52, 0x42, 0xA8, 0xDF, 0xB3, 0x69, 0x74, 0xC5, 0x51, 0xEB, 0x23, 0x29, 0x21,
-        0xD4, 0xEF, 0xD9, 0xB4, 0x3A, 0x62, 0x28, 0x75, 0x91, 0x14, 0x10, 0xEA, 0x77, 0x6C, 0xDA, 0x1D};
+        0xD4, 0xEF, 0xD9, 0xB4, 0x3A, 0x62, 0x28, 0x75, 0x91, 0x14, 0x10, 0xEA, 0x77, 0x6C, 0xDA, 0x1D };
 
-    static uint32_t read32LE(const uint8_t *p) noexcept
+    static uint32_t read32LE(const uint8_t* p) noexcept
     {
         return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
-               (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
+            (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
     }
 
-    static void write32LE(uint32_t v, uint8_t *p) noexcept
+    static void write32LE(uint32_t v, uint8_t* p) noexcept
     {
         p[0] = static_cast<uint8_t>(v);
         p[1] = static_cast<uint8_t>(v >> 8);
@@ -104,27 +105,27 @@ namespace belt
         return (v << s) | (v >> (32u - s));
     }
 
-    static uint32_t g(uint32_t v, unsigned s, const uint8_t *gfBox) noexcept
+    static uint32_t g(uint32_t v, unsigned s, const uint8_t* gfBox) noexcept
     {
         volatile uint8_t touch = gfBox ? gfBox[v & 0xFFu] : 0;
         (void)touch;
         uint32_t sub = (static_cast<uint32_t>(H[(v >> 24) & 0xFFu]) << 24) |
-                       (static_cast<uint32_t>(H[(v >> 16) & 0xFFu]) << 16) |
-                       (static_cast<uint32_t>(H[(v >> 8) & 0xFFu]) << 8) |
-                       static_cast<uint32_t>(H[v & 0xFFu]);
+            (static_cast<uint32_t>(H[(v >> 16) & 0xFFu]) << 16) |
+            (static_cast<uint32_t>(H[(v >> 8) & 0xFFu]) << 8) |
+            static_cast<uint32_t>(H[v & 0xFFu]);
         return rotl32(sub, s);
     }
 
     static uint32_t xorWordGF(uint32_t a, uint32_t b) noexcept
     {
         return static_cast<uint32_t>(gf256::add(static_cast<uint8_t>(a), static_cast<uint8_t>(b))) |
-               (static_cast<uint32_t>(gf256::add(static_cast<uint8_t>(a >> 8), static_cast<uint8_t>(b >> 8))) << 8) |
-               (static_cast<uint32_t>(gf256::add(static_cast<uint8_t>(a >> 16), static_cast<uint8_t>(b >> 16))) << 16) |
-               (static_cast<uint32_t>(gf256::add(static_cast<uint8_t>(a >> 24), static_cast<uint8_t>(b >> 24))) << 24);
+            (static_cast<uint32_t>(gf256::add(static_cast<uint8_t>(a >> 8), static_cast<uint8_t>(b >> 8))) << 8) |
+            (static_cast<uint32_t>(gf256::add(static_cast<uint8_t>(a >> 16), static_cast<uint8_t>(b >> 16))) << 16) |
+            (static_cast<uint32_t>(gf256::add(static_cast<uint8_t>(a >> 24), static_cast<uint8_t>(b >> 24))) << 24);
     }
 
     void encryptBlock(const uint8_t in[16], const uint8_t key[32], uint8_t out[16],
-                      const uint8_t *gfBox = nullptr) noexcept
+        const uint8_t* gfBox = nullptr) noexcept
     {
         uint32_t a = read32LE(in), b = read32LE(in + 4), c = read32LE(in + 8), d = read32LE(in + 12);
         uint32_t k[8];
@@ -134,7 +135,7 @@ namespace belt
         for (uint32_t r = 1; r <= 8; ++r)
         {
             const auto rk = [&](uint32_t n)
-            { return k[(n - 1u) & 7u]; };
+                { return k[(n - 1u) & 7u]; };
             b = xorWordGF(b, g(a + rk(7u * r - 6u), 5, gfBox));
             c = xorWordGF(c, g(d + rk(7u * r - 5u), 21, gfBox));
             a -= g(b + rk(7u * r - 4u), 13, gfBox);
@@ -154,8 +155,7 @@ namespace belt
         write32LE(c, out + 12);
     }
 
-} // namespace belt
-
+} 
 namespace gcm
 {
 
@@ -194,8 +194,8 @@ namespace gcm
             out[i] = z[i];
     }
 
-    static void ghashFeed(uint8_t st[16], const uint8_t *data, std::size_t len,
-                          const uint8_t h[16]) noexcept
+    static void ghashFeed(uint8_t st[16], const uint8_t* data, std::size_t len,
+        const uint8_t h[16]) noexcept
     {
         while (len > 0)
         {
@@ -213,9 +213,9 @@ namespace gcm
         }
     }
 
-    void encrypt(const uint8_t *pt, std::size_t ptLen, const uint8_t *aad, std::size_t aadLen,
-                 const uint8_t key[32], const uint8_t iv[12], uint8_t *ct, uint8_t tag[16],
-                 const uint8_t *gfBox = nullptr) noexcept
+    void encrypt(const uint8_t* pt, std::size_t ptLen, const uint8_t* aad, std::size_t aadLen,
+        const uint8_t key[32], const uint8_t iv[12], uint8_t* ct, uint8_t tag[16],
+        const uint8_t* gfBox = nullptr) noexcept
     {
         uint8_t zero[16]{}, h[16], j0[16]{}, ctr[16], st[16]{}, lenBlk[16]{}, encJ0[16];
         belt::encryptBlock(zero, key, h, gfBox);
@@ -263,31 +263,83 @@ namespace gcm
         return acc == 0;
     }
 
-} // namespace gcm
+} 
 
-static void printHex(const uint8_t *d, std::size_t n)
+static void printHex(const uint8_t* d, std::size_t n)
 {
     for (std::size_t i = 0; i < n; ++i)
         std::cout << std::hex << std::setw(2) << std::setfill('0') << static_cast<unsigned>(d[i]);
     std::cout << std::dec << '\n';
 }
 
+static std::array<uint8_t, 16> parseHex16(const char* hex)
+{
+    std::array<uint8_t, 16> out{};
+    auto nib = [](char c) -> uint8_t {
+        if (c >= '0' && c <= '9') return static_cast<uint8_t>(c - '0');
+        if (c >= 'a' && c <= 'f') return static_cast<uint8_t>(c - 'a' + 10);
+        if (c >= 'A' && c <= 'F') return static_cast<uint8_t>(c - 'A' + 10);
+        return 0;
+        };
+    for (int i = 0; i < 16; ++i)
+        out[i] = static_cast<uint8_t>((nib(hex[2 * i]) << 4) | nib(hex[2 * i + 1]));
+    return out;
+}
+
 int main()
 {
-    const auto box = gf256::generateSBox(gf256::POLY);
+    bool ok = true;
+    auto report = [&](const char* name, bool cond) {
+        std::cout << name << ": " << (cond ? "OK" : "FAIL") << '\n';
+        if (!cond) ok = false;
+        };
+
     const uint8_t inv0 = gf256::inverse(0x00u, gf256::POLY);
+    std::cout << "inv(0x00)=0x" << std::hex << static_cast<unsigned>(inv0) << std::dec << '\n';
+    report("inverse(0x00, 0x169) == 0x00", inv0 == 0x00u);
+
     const uint8_t redTest = gf256::multiply(0x80u, 0x02u, gf256::POLY);
-    std::cout << "inv(0x00)=0x" << std::hex << static_cast<unsigned>(inv0)
-              << ", mul(0x80,0x02)=0x" << static_cast<unsigned>(redTest) << std::dec << '\n';
+    std::cout << "mul(0x80,0x02)=0x" << std::hex << static_cast<unsigned>(redTest) << std::dec << '\n';
+    report("multiply(0x80, 0x02, 0x169) == 0x69", redTest == 0x69u);
+
+    bool invAllOk = true;
+    for (int a = 1; a <= 255; ++a)
+    {
+        const uint8_t inv = gf256::inverse(static_cast<uint8_t>(a), gf256::POLY);
+        const uint8_t prod = gf256::multiply(static_cast<uint8_t>(a), inv, gf256::POLY);
+        if (prod != 0x01u)
+        {
+            invAllOk = false;
+            std::cout << "  FAIL at a=0x" << std::hex << a << ": product=0x"
+                << static_cast<unsigned>(prod) << std::dec << '\n';
+            break;
+        }
+    }
+    report("multiply(a, inverse(a)) == 0x01 для всех a=1..255", invAllOk);
+
+    const auto box = gf256::generateSBox(gf256::POLY);
 
     const uint8_t key[32] = {
         0xE9, 0xDE, 0xE7, 0x2C, 0x8F, 0x0C, 0x0F, 0xA6, 0x2D, 0xDB, 0x49, 0xF4, 0x6F, 0x73, 0x96, 0x47,
-        0x06, 0x07, 0x53, 0x16, 0xED, 0x24, 0x7A, 0x37, 0x39, 0xCB, 0xA3, 0x83, 0x03, 0xA9, 0x8B, 0xF6};
-    const uint8_t iv[12] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B};
-    const uint8_t aad[] = {'l', 'a', 'b', '-', '6'};
-    const uint8_t pt[] = {'B', 'e', 'l', 'T', '-', 'G', 'C', 'M', ' ', 'v', 'a', 'r', '6'};
-    uint8_t ct[sizeof(pt)]{}, tag[16]{}, badTag[16]{};
+        0x06, 0x07, 0x53, 0x16, 0xED, 0x24, 0x7A, 0x37, 0x39, 0xCB, 0xA3, 0x83, 0x03, 0xA9, 0x8B, 0xF6 };
+    const uint8_t iv[12] = { 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B };
+    const uint8_t aad[] = { 'l', 'a', 'b', '-', '6' };
+    const uint8_t pt[] = { 'B', 'e', 'l', 'T', '-', 'G', 'C', 'M', ' ', 'v', 'a', 'r', '6' };
 
+    {
+        const auto inBlock = parseHex16("B194BAC80A08F53B366D008E584A5DE4");
+        const auto expectedBlock = parseHex16("69CCA1C93557C9E3D66BC3E0FA88FA6E");
+        uint8_t outBlock[16]{};
+        belt::encryptBlock(inBlock.data(), key, outBlock, box.data());
+        std::cout << "Belt block out: ";
+        printHex(outBlock, 16);
+        bool blockOk = true;
+        for (int i = 0; i < 16; ++i)
+            if (outBlock[i] != expectedBlock[i]) blockOk = false;
+        report("Belt block == 69CCA1C93557C9E3D66BC3E0FA88FA6E", blockOk);
+    }
+
+    uint8_t ct[sizeof(pt)]{}, tag[16]{}, badTag[16]{};
     gcm::encrypt(pt, sizeof(pt), aad, sizeof(aad), key, iv, ct, tag, box.data());
     for (int i = 0; i < 16; ++i)
         badTag[i] = tag[i];
@@ -297,7 +349,23 @@ int main()
     printHex(ct, sizeof(ct));
     std::cout << "Tag: ";
     printHex(tag, 16);
-    std::cout << "Valid tag: " << (gcm::constantTimeTagEqual(tag, tag) ? "OK" : "FAIL")
-              << ", Tampered tag: " << (gcm::constantTimeTagEqual(tag, badTag) ? "OK" : "FAIL") << '\n';
-    return 0;
+
+    const uint8_t expectedCT[] = {
+        0xd4, 0x36, 0x7c, 0x10, 0x99, 0x22, 0x45, 0xcb, 0x11, 0x69, 0x07, 0x80, 0x9c };
+    const auto expectedTag = parseHex16("e46d393dde540aeb61589ee8f01f3355");
+
+    bool ctOk = sizeof(ct) == sizeof(expectedCT);
+    for (std::size_t i = 0; ctOk && i < sizeof(ct); ++i)
+        if (ct[i] != expectedCT[i]) ctOk = false;
+    report("GCM CT == d4367c10992245cb116907809c", ctOk);
+
+    bool tagOk = true;
+    for (int i = 0; i < 16; ++i)
+        if (tag[i] != expectedTag[i]) tagOk = false;
+    report("GCM Tag == e46d393dde540aeb61589ee8f01f3355", tagOk);
+
+    report("Valid tag accepted", gcm::constantTimeTagEqual(tag, tag));
+    report("Tampered tag rejected", !gcm::constantTimeTagEqual(tag, badTag));
+
+    return ok ? 0 : 1;
 }
