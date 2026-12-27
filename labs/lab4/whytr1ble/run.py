@@ -75,7 +75,7 @@ def pki():
 
 
 def relay(listener):
-    # Один сеанс. Только пересылка байтов без завершения TLS.
+
     with listener.accept()[0] as c, socket.create_connection(('127.0.0.1',8443)) as s, open('stream.txt','w') as f:
         while True:
             ready = select.select([c,s],[],[],8)[0]
